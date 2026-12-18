@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBV Alpine Ridge MX: motocross alpino en Fortnite</title>
+  <meta name="description" content="Motocross alpino de 1 a 4 jugadores para Fortnite, hecho con UEFN y Verse. 8 modos, 4 copas, nitro, trucos y pistas generadas por código abierto.">
+  <meta name="theme-color" content="#070d22">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="DBV Alpine Ridge MX: motocross alpino en Fortnite">
+  <meta property="og:description" content="Motocross alpino de 1 a 4 jugadores para Fortnite, hecho con UEFN y Verse. 8 modos, 4 copas, nitro, trucos y pistas generadas por código abierto.">
+  <meta property="og:url" content="https://davidbuenov.github.io/dbv-alpine-ridge-mx/">
+  <meta property="og:image" content="https://davidbuenov.github.io/dbv-alpine-ridge-mx/images/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://davidbuenov.github.io/dbv-alpine-ridge-mx/">
+  <link rel="alternate" hreflang="es" href="https://davidbuenov.github.io/dbv-alpine-ridge-mx/">
+  <link rel="alternate" hreflang="en" href="https://davidbuenov.github.io/dbv-alpine-ridge-mx/en/">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="preload" as="image" href="images/hero.webp">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="#main"><img src="assets/favicon.png" alt="" width="34" height="34">Alpine Ridge MX</a>
+      <nav aria-label="Principal"><a href="#video">Vídeo</a><a href="#modes">Modos</a><a href="#tracks">Pistas</a><a href="#music">Música</a><a href="#code">Código</a><a href="#guide">Manual</a><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx">GitHub</a></nav>
+      <a class="lang" href="en/" hreflang="en" lang="en">English</a>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero">
+      <img class="hero-bg" src="images/hero.webp" width="1920" height="1080" alt="" fetchpriority="high">
+      <div class="wrap">
+        <div class="hero-copy">
+          <img class="hero-logo" src="images/logo.webp" width="1000" height="431" alt="DBV Alpine Ridge MX">
+          <h1>Motocross alpino para Fortnite, con pistas que se construyen solas</h1>
+          <p>De 1 a 4 jugadores, de la salida a la cima en minuto y medio. Nitro, trucos, looping de 360° y un gorila gigante en la meta.</p>
+          <div class="actions">
+            <a class="btn btn-soon" data-play>Próximamente en Fortnite</a>
+            <a class="btn btn-line" href="#video"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.8v16.4c0 .9 1 1.4 1.7.9l12-8.2c.7-.4.7-1.4 0-1.8l-12-8.2C7 2.400 6 2.900 6 3.800z"/></svg>Ver el vídeo</a>
+          </div>
+          <p data-code hidden></p>
+        </div>
+      </div>
+      <svg class="ridge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path fill="#070d22" d="M0 120V86l70-22 48 16 92-44 60 30 44-12 96 34 88-40 52 18 74-38 92 46 66-16 84 30 98-52 58 28 50-12 92 40 76-30 60 14 90-46 60 34 90-24v80z"/></svg>
+    </section>
+
+    <section id="video">
+      <div class="wrap">
+        <h2>Así se juega</h2>
+        <div class="video"><button type="button" aria-label="Reproducir el vídeo del juego"><img src="images/shot-start.webp" width="1600" height="899" alt=""><span class="play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.8v16.4c0 .9 1 1.4 1.7.9l12-8.2c.7-.4.7-1.4 0-1.8l-12-8.2C7 2.400 6 2.900 6 3.800z"/></svg>Reproducir</span></button></div>
+        <p class="note"><a href="https://youtu.be/3qiOUTIEWHk">Abrir en YouTube</a></p>
+      </div>
+    </section>
+
+    <section id="modes">
+      <div class="wrap">
+        <h2>Ocho formas de subir una montaña</h2>
+        <p class="lead">Elige un estilo y quédate en él, o encadénalos todos en Arcade Mix.</p>
+        <div class="modes">
+          <div class="mode-view" id="mode-view" role="tabpanel" aria-labelledby="mode-0" tabindex="0">
+            <img src="images/mode-arcade-mix.webp" width="1200" height="670" alt="">
+            <div class="mode-text"><h3>Arcade Mix</h3><p class="desc">Los 8 estilos encadenados en un campeonato. Cada etapa superada sube la dificultad.</p><p class="tags">Todas las motos · Dificultad progresiva</p></div>
+          </div>
+          <div class="mode-list" role="tablist" aria-label="Modos de juego">
+          <button type="button" role="tab" id="mode-0" aria-controls="mode-view" aria-selected="true" tabindex="0" style="--c:#ffc729" data-img="images/mode-arcade-mix.webp" data-desc="Los 8 estilos encadenados en un campeonato. Cada etapa superada sube la dificultad." data-tags="Todas las motos · Dificultad progresiva"><i></i>Arcade Mix</button>
+          <button type="button" role="tab" id="mode-1" aria-controls="mode-view" aria-selected="false" tabindex="-1" style="--c:#38b870" data-img="images/mode-alpine-ridge.webp" data-desc="El clásico alpino equilibrado: saltos, curvas y bosques nevados." data-tags="Dirt Bike · Fácil"><i></i>Cresta Alpina</button>
+          <button type="button" role="tab" id="mode-2" aria-controls="mode-view" aria-selected="false" tabindex="-1" style="--c:#5cc2ff" data-img="images/mode-ski-jumping.webp" data-desc="Bajada estrecha a fondo hacia un trampolín gigante. Vuela lejos, haz trucos y aterriza recto." data-tags="Dirt Bike · Media"><i></i>Ski Jumping</button>
+          <button type="button" role="tab" id="mode-3" aria-controls="mode-view" aria-selected="false" tabindex="-1" style="--c:#eb8029" data-img="images/mode-alpine-trials.webp" data-desc="Cámara lateral: troncos, escalones y looping 360°. Equilibrio y gas fino, sin barandillas." data-tags="Dirt Bike · Difícil"><i></i>Trials Alpino 2.5D</button>
+          <button type="button" role="tab" id="mode-4" aria-controls="mode-view" aria-selected="false" tabindex="-1" style="--c:#e63842" data-img="images/mode-grand-prix.webp" data-desc="Circuito de asfalto modular muy rápido, con chicanes, puentes y gran salto final." data-tags="Sport Bike · Media"><i></i>Grand Prix Alpino</button>
+          <button type="button" role="tab" id="mode-5" aria-controls="mode-view" aria-selected="false" tabindex="-1" style="--c:#6be6fa" data-img="images/mode-glacier-descent.webp" data-desc="Bajada veloz sobre hielo y nieve con saltos step-down encadenados." data-tags="Dirt Bike · Fácil"><i></i>Descenso Glaciar</button>
+          <button type="button" role="tab" id="mode-6" aria-controls="mode-view" aria-selected="false" tabindex="-1" style="--c:#9a82ea" data-img="images/mode-mountain-pass.webp" data-desc="Horquillas peraltadas y subida técnica por una carretera de montaña." data-tags="Sport Bike · Media"><i></i>Puerto de Montaña</button>
+          <button type="button" role="tab" id="mode-7" aria-controls="mode-view" aria-selected="false" tabindex="-1" style="--c:#c98b48" data-img="images/mode-sky-bridges.webp" data-desc="Puentes estrechos de madera sobre el vacío. Un error y al checkpoint." data-tags="Dirt Bike · Media"><i></i>Puentes del Abismo</button>
+          <button type="button" role="tab" id="mode-8" aria-controls="mode-view" aria-selected="false" tabindex="-1" style="--c:#f5a842" data-img="images/mode-whoops-canyon.webp" data-desc="Olas rítmicas y saltos encadenados para los amantes del ritmo." data-tags="Dirt Bike · Fácil"><i></i>Cañón de Whoops</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="cups">
+      <div class="wrap">
+        <h2>Cuatro copas cambian todas las pistas</h2>
+        <p class="lead">Cada copa trae trazados distintos para los ocho modos. Se desbloquean superando etapas o con las monedas que ganas en el juego.</p>
+        <div class="cups">
+        <article class="cup"><img src="images/cup-classic.webp" width="1200" height="670" loading="lazy" alt=""><h3>Copa Clásica</h3><p>Trazados oficiales de campeonato para todos los modos. <strong>Gratis desde el principio.</strong></p></article>
+        <article class="cup"><img src="images/cup-vertigo.webp" width="1200" height="670" loading="lazy" alt=""><h3>Copa Vértigo</h3><p>Saltos largos, puentes en S y nuevos retos 2.5D. <strong>3 etapas o 180 monedas.</strong></p></article>
+        <article class="cup"><img src="images/cup-glacier.webp" width="1200" height="670" loading="lazy" alt=""><h3>Copa Glaciar</h3><p>Chicanes enlazadas, whoops y bajadas glaciares. <strong>6 etapas o 320 monedas.</strong></p></article>
+        <article class="cup"><img src="images/cup-extreme.webp" width="1200" height="670" loading="lazy" alt=""><h3>Copa Extrema</h3><p>Combinaciones exigentes para pilotos veteranos. <strong>10 etapas o 480 monedas.</strong></p></article>
+        <article class="cup"><img src="images/cup-freestyle.webp" width="1200" height="670" loading="lazy" alt=""><h3>Freestyle</h3><p>Un trazado nuevo cada vez que lo pides, en los 8 modos. <strong>Gratis.</strong></p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="snow" id="tracks">
+      <div class="wrap">
+        <h2>Genera una pista con el código del juego</h2>
+        <p class="lead">Ninguna pista está dibujada a mano. El juego parte de un número, la semilla, y levanta el recorrido entero. Este mapa usa ese mismo generador, convertido de Verse a JavaScript: elige modo, copa y nivel.</p>
+        <form class="controls">
+          <label>Modo<select name="mode"><option value="AlpineRidge">Cresta Alpina</option><option value="SkiJumping">Ski Jumping</option><option value="AlpineTrials">Trials Alpino 2.5D</option><option value="AlpineGrandPrix">Grand Prix Alpino</option><option value="GlacierDescent">Descenso Glaciar</option><option value="MountainPass">Puerto de Montaña</option><option value="SkyBridges">Puentes del Abismo</option><option value="WhoopsCanyon">Cañón de Whoops</option></select></label>
+          <label>Copa<select name="cup"><option value="0">Copa Clásica</option><option value="1">Copa Vértigo</option><option value="2">Copa Glaciar</option><option value="3">Copa Extrema</option><option value="free">Freestyle</option></select></label>
+          <label><span>Nivel <output id="out-level">1</output></span><input type="range" name="level" min="1" max="8" value="1"></label>
+          <button class="btn" type="submit">Pista al azar</button>
+        </form>
+        <div class="map-scroll" tabindex="0" role="region" aria-label="Mapa de la pista"><canvas id="track" role="img"></canvas></div>
+        <dl class="stage">
+          <div><dt>Semilla</dt><dd id="s-seed">–</dd></div>
+          <div><dt>Longitud</dt><dd id="s-length">–</dd></div>
+          <div><dt>Platino, sin fallos</dt><dd id="s-plat">–</dd></div>
+          <div><dt>Oro</dt><dd id="s-gold">–</dd></div>
+        </dl>
+        <ul class="legend">
+          <li><i style="background:#5a6784"></i>Pista</li><li><i style="background:#b8762f"></i>Puentes y troncos</li><li><i style="background:#e88a00"></i>Rampas y looping</li><li><i style="background:#d8312f"></i>Vuelo</li><li><i style="background:#6a3fc4"></i>Whoops</li><li><i style="background:#12875b"></i>Meta</li>
+        </ul>
+        <p class="note">El ancho y la altura están exagerados para que se vean bien. En Grand Prix, la altura de las rampas es aproximada.</p>
+      </div>
+    </section>
+
+    <section id="ride">
+      <div class="wrap">
+        <h2>Corre limpio, vuela largo</h2>
+        <div class="ride">
+          <div>
+            <h3>Controles</h3>
+            <table>
+              <thead><tr><th scope="col">Acción</th><th scope="col">PC</th><th scope="col">Mando</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Saltar</th><td><kbd>Espacio</kbd></td><td><kbd>A</kbd></td></tr>
+                <tr><th scope="row">Nitro</th><td><kbd>Q</kbd></td><td><kbd>B</kbd> / <kbd>○</kbd></td></tr>
+                <tr><th scope="row">Trucos en el aire</th><td><kbd>Clic derecho</kbd></td><td><kbd>LT</kbd> / <kbd>L2</kbd></td></tr>
+                <tr><th scope="row">Menú en carrera</th><td><kbd>B</kbd></td><td><kbd>↓</kbd></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <h3>Medallas</h3>
+            <table>
+              <thead><tr><th scope="col">Medalla</th><th scope="col">Fallos</th><th scope="col">Tiempo de referencia</th><th scope="col">Monedas</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Platino</th><td>0</td><td>× 0,92</td><td>+120</td></tr>
+                <tr><th scope="row">Oro</th><td>1 o menos</td><td>× 1,12</td><td>+80</td></tr>
+                <tr><th scope="row">Plata</th><td>3 o menos</td><td>× 1,40</td><td>+45</td></tr>
+                <tr><th scope="row">Bronce</th><td colspan="2">Llegar a la meta</td><td>+20</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <h3>Seis pilotos, seis ventajas</h3>
+            <table><tbody>
+            <tr><th scope="row">Burnoff</th><td>+12 % de puntos en Ski Jumping</td></tr>
+            <tr><th scope="row">Control</th><td>−0,8 s de penalización por caída</td></tr>
+            <tr><th scope="row">Hairpin</th><td>+18 % de recarga de nitro</td></tr>
+            <tr><th scope="row">Jade Racer</th><td>+15 % de puntos por trucos</td></tr>
+            <tr><th scope="row">Overtaker</th><td>+6 % de velocidad en asfalto</td></tr>
+            <tr><th scope="row">Alpine Ace</th><td>+6 % de velocidad en nieve y tierra</td></tr>
+            </tbody></table>
+          </div>
+          <div>
+            <h3>Cinco trucos que se encadenan</h3>
+            <p class="lead">Cada truco seguido multiplica más que el anterior, pero solo cuenta si aterrizas limpio. Empiezas con dos y desbloqueas el resto en el garaje.</p>
+            <table><tbody>
+              <tr><th scope="row">Whip Alpino</th><td>80</td></tr><tr><th scope="row">No-Hander Pro</th><td>105</td></tr><tr><th scope="row">Superman Seat Grab</th><td>155</td></tr><tr><th scope="row">Backflip Glaciar</th><td>225</td></tr><tr><th scope="row">Tsunami 360 Extremo</th><td>320</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="shots" style="padding-top:0">
+      <div class="wrap">
+        <h2>Capturas del juego</h2>
+        <div class="shots">
+        <button type="button"><img src="images/shot-gp.webp" loading="lazy" alt="Curva de asfalto hacia el segundo checkpoint del Grand Prix"></button>
+        <button type="button"><img src="images/shot-ski.webp" loading="lazy" alt="A fondo por la nieve en Ski Jumping"></button>
+        <button type="button"><img src="images/shot-trials.webp" loading="lazy" alt="Equilibrio sobre troncos en Trials 2.5D"></button>
+        <button type="button"><img src="images/shot-checkpoint.webp" loading="lazy" alt="Primer checkpoint de noche, con el HUD en español"></button>
+        <button type="button"><img src="images/shot-gorilla-trials.webp" loading="lazy" alt="El gorila gigante vigila la llegada en Trials"></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="music" id="music">
+      <div class="wrap">
+        <h2>Un disco entero para la montaña</h2>
+        <p class="lead">Ocho temas originales creados con Gemini para el juego. Dale al play.</p>
+        <div class="player">
+          <div class="now"><img src="images/music-ridgelinedrive.webp" width="360" height="360" loading="lazy" alt=""><div><h3>Ridge Line Drive</h3><p>El himno oficial de Alpine Ridge: energía alpina y ritmo directo desde la parrilla de salida.</p></div><audio controls preload="none" src="music/ridge-line-drive.mp3"></audio></div>
+          <ol class="tracks">
+          <li><button type="button" aria-current="true" data-src="music/ridge-line-drive.mp3" data-desc="El himno oficial de Alpine Ridge: energía alpina y ritmo directo desde la parrilla de salida."><img src="images/music-ridgelinedrive.webp" width="48" height="48" loading="lazy" alt="">Ridge Line Drive</button></li>
+          <li><button type="button" aria-current="false" data-src="music/glacier-cruiser.mp3" data-desc="Sintetizadores amplios y fluidos ideales para enlazar curvas rápidas sobre el glaciar."><img src="images/music-glaciercruiser.webp" width="48" height="48" loading="lazy" alt="">Glacier Cruiser</button></li>
+          <li><button type="button" aria-current="false" data-src="music/subzero-descent.mp3" data-desc="Ritmo trepidante de descenso pensado para grandes saltos de Ski Jumping y descargas de nitro."><img src="images/music-subzerodescent.webp" width="48" height="48" loading="lazy" alt="">Subzero Descent</button></li>
+          <li><button type="button" aria-current="false" data-src="music/black-ice-pursuit.mp3" data-desc="Pulso de alta tensión para frenadas al límite y horquillas sobre hielo negro."><img src="images/music-blackicepursuit.webp" width="48" height="48" loading="lazy" alt="">Black Ice Pursuit</button></li>
+          <li><button type="button" aria-current="false" data-src="music/midnight-slalom.mp3" data-desc="Ritmo nocturno preciso para encadenar whoops, puertas de eslalon y zonas técnicas de trials."><img src="images/music-midnightslalom.webp" width="48" height="48" loading="lazy" alt="">Midnight Slalom</button></li>
+          <li><button type="button" aria-current="false" data-src="music/moonlight-drift.mp3" data-desc="Synthwave nocturno luminoso con líneas de bajo envolventes bajo la luna alpina."><img src="images/music-moonlightdrift.webp" width="48" height="48" loading="lazy" alt="">Moonlight Drift</button></li>
+          <li><button type="button" aria-current="false" data-src="music/midnight-on-the-ridge.mp3" data-desc="Tema épico de alta montaña a medianoche para conquistar las etapas más exigentes."><img src="images/music-midnightontheridge.webp" width="48" height="48" loading="lazy" alt="">Midnight on the Ridge</button></li>
+          <li><button type="button" aria-current="false" data-src="music/summit-at-midnight.mp3" data-desc="El gran cierre del disco: atmósfera pura de campeonato al coronar la cima."><img src="images/music-summitatmidnight.webp" width="48" height="48" loading="lazy" alt="">Summit at Midnight</button></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="code">
+      <div class="wrap">
+        <h2>El código es abierto</h2>
+        <p class="lead">12.920 líneas de Verse en siete archivos, con Scene Graph y licencia MIT. El proyecto nació en el bootcamp profesional de UEFN 2026 y se desarrolló con la ayuda de <a href="https://davidbuenov.github.io/dbv-unreal-ai/">DBV Unreal AI</a>.</p>
+        <div class="code">
+          <ul class="files">
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/spline_math.verse">spline_math.verse</a><span>Splines Catmull-Rom y construcción de cada sector de pista. 2.044 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/track_generator_component.verse">track_generator_component.verse</a><span>Coloca en el mundo la pista, sus soportes y los obstáculos. 1.275 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/race_manager_component.verse">race_manager_component.verse</a><span>La carrera completa: motos, checkpoints, nitro, trucos y cámaras. 3.788 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/progression_state.verse">progression_state.verse</a><span>Monedas, mejoras, pilotos y medallas que se guardan entre sesiones. 857 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/race_hud.verse">race_hud.verse</a><span>HUD en directo, avisos del copiloto y tarjeta de victoria. 1.628 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/garage_ui.verse">garage_ui.verse</a><span>Menú en carrera: modos, copas, garaje, pilotos y récords. 1.801 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/front_end_ui.verse">front_end_ui.verse</a><span>Portada, galerías ilustradas, créditos e idioma. 1.527 líneas.</span></li>
+          </ul>
+          <div>
+<pre tabindex="0"><code><span class="c"># Azar determinista: misma semilla, misma pista</span>
+<span class="n">NextRandomRange</span>&lt;<span class="k">public</span>&gt;(State:int, MinVal:float,
+    MaxVal:float)&lt;<span class="k">computes</span>&gt;:tuple(int, float) =
+    Raw := Abs(State * 1103515245 + 12345)
+    NextState := <span class="k">if</span> (M := Mod[Raw, 2147483647]):
+        M
+    <span class="k">else</span>:
+        1
+    UnitVal := IntToFloat(NextState) / 2147483647.0
+    (NextState, LerpFloat(MinVal, MaxVal, UnitVal))</code></pre>
+            <p class="note">Los mapas, modelos y texturas del proyecto de UEFN no están en el repositorio, así que el código sirve para leerlo y reutilizarlo, no para abrir la isla tal cual.</p>
+            <div class="actions"><a class="btn btn-main" href="https://github.com/davidbuenov/dbv-alpine-ridge-mx">Ver el código en GitHub</a></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="snow" id="guide">
+      <div class="wrap guide">
+        <div>
+          <h2>El manual del juego</h2>
+          <p class="lead">Modos, mejoras, pilotos y niveles para jugar mejor. La edición para desarrolladores añade la arquitectura y las decisiones técnicas.</p>
+          <ul>
+            <li><a href="manual/Alpine-Ridge-MX-Guide-ES-Player.pdf">Manual para jugadores <span>PDF · 9 MB</span></a></li>
+            <li><a href="manual/Alpine-Ridge-MX-Guide-ES-Dev.pdf">Manual para desarrolladores <span>PDF · 9 MB</span></a></li>
+            <li><a href="manual/Alpine-Ridge-MX-Guide-EN-Player.pdf" lang="en" hreflang="en">Player guide in English <span>PDF · 9 MB</span></a></li>
+          </ul>
+        </div>
+        <img src="images/shot-gorilla.webp" width="1588" height="668" loading="lazy" alt="El gorila gigante que espera junto a la meta">
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="cols">
+        <div>
+          <a class="brand" href="#main"><img src="assets/favicon.png" alt="" width="34" height="34">DBV Alpine Ridge MX</a>
+          <p style="margin-top:12px">Versión 0.2.0 · En español e inglés</p>
+          <div class="actions"><a class="btn btn-soon" data-play>Próximamente en Fortnite</a></div>
+        </div>
+        <ul>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx">Código en GitHub</a></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/CHANGELOG.md">Historial de cambios</a></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/issues">Avisar de un problema</a></li>
+          <li><a href="https://davidbuenov.github.io/dbv-unreal-ai/">DBV Unreal AI</a></li>
+          <li><a href="https://davidbuenov.com">davidbuenov.com</a></li>
+        </ul>
+      </div>
+      <small>© 2026 David Bueno Vallejo y David Bueno Carmona. El código se publica con licencia MIT; las ilustraciones, la música y el logotipo quedan fuera de esa licencia.</small>
+      <small>Este proyecto no está patrocinado, respaldado ni administrado por Epic Games, Inc. Fortnite, Unreal Engine y UEFN son marcas de Epic Games, Inc.</small>
+    </div>
+  </footer>
+
+  <dialog aria-label="Captura ampliada"><img src="images/shot-gp.webp" alt=""><div><p></p><button type="button">Cerrar</button></div></dialog>
+
+  <script src="assets/config.js"></script>
+  <script src="assets/track-generator.js"></script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

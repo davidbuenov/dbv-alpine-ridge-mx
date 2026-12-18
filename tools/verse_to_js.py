@@ -1,0 +1,355 @@
+# =============================================================================
+# DBV Alpine Ridge MX — converts the real Verse track generator to JavaScript
+# Copyright (c) 2026 David Bueno Vallejo and David Bueno Carmona · MIT License
+#
+# Reads  verse/AlpineMX/spline_math.verse (and race_hud.verse for the EN callouts)
+# Writes docs/assets/track-generator.js, used by the interactive track on the web page.
+#
+#   python tools/verse_to_js.py
+#
+# It is not a general Verse compiler: it only understands the subset of the language
+# used by `alpine_stage_builder` and `GenerateAlpineTrackWithMode`.
+# =============================================================================
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = (ROOT / "verse/AlpineMX/spline_math.verse").read_text(encoding="utf-8-sig")
+HUD = (ROOT / "verse/AlpineMX/race_hud.verse").read_text(encoding="utf-8-sig")
+OUT = ROOT / "docs/assets/track-generator.js"
+
+PAIRS = {"(": ")", "[": "]", "{": "}"}
+# Written by hand in the JS prelude because they rely on failable expressions.
+HANDWRITTEN = {"RollRange", "RollInt", "RecordLeftExtent", "AppendPoint"}
+
+
+def strip_comment(line):
+    in_str = False
+    for i, c in enumerate(line):
+        if c == '"':
+            in_str = not in_str
+        elif c == "#" and not in_str:
+            return line[:i].rstrip()
+    return line.rstrip()
+
+
+def balance(text):
+    depth, in_str = 0, False
+    for c in text:
+        if c == '"':
+            in_str = not in_str
+        elif not in_str:
+            depth += (c in "([{") - (c in ")]}")
+    return depth
+
+
+def logical_lines(text):
+    """(indent, text) pairs, with multi-line literals joined into one line."""
+    out, buf, indent = [], "", 0
+    for raw in text.splitlines():
+        line = strip_comment(raw)
+        if not line.strip():
+            continue
+        if not buf:
+            indent = len(line) - len(line.lstrip())
+            buf = line.strip()
+        else:
+            buf += " " + line.strip()
+        if balance(buf) == 0:
+            out.append((indent, buf))
+            buf = ""
+    assert not buf, buf
+    return out
+
+
+def closing(s, i):
+    depth, in_str = 0, False
+    for j in range(i, len(s)):
+        c = s[j]
+        if c == '"':
+            in_str = not in_str
+        elif not in_str:
+            depth += (c in "([{") - (c in ")]}")
+            if depth == 0:
+                return j
+    raise ValueError(s)
+
+
+def split_top(s):
+    parts, depth, in_str, cur = [], 0, False, ""
+    for c in s:
+        if c == '"':
+            in_str = not in_str
+        elif not in_str:
+            depth += (c in "([{") - (c in ")]}")
+            if c == "," and depth == 0:
+                parts.append(cur)
+                cur = ""
+                continue
+        cur += c
+    if cur.strip():
+        parts.append(cur)
+    return [p.strip() for p in parts]
+
+
+def expr(s):
+    out, i = "", 0
+    while i < len(s):
+        c = s[i]
+        if c == '"':
+            j = s.index('"', i + 1)
+            out += "`" + re.sub(r"\{(\w+)\}", r"${\1}", s[i + 1:j]) + "`"
+            i = j + 1
+            continue
+        m = re.match(r"if \(", s[i:])
+        if m and (i == 0 or not (s[i - 1].isalnum() or s[i - 1] in "_.")):
+            code, i = if_expr(s, i)
+            out += code
+            continue
+        m = re.match(r"[A-Za-z_]\w*", s[i:])
+        if m:
+            word = m.group()
+            j = i + len(word)
+            if s[j:j + 1] == "{":
+                k = closing(s, j)
+                inner = split_top(s[j + 1:k])
+                if word == "array":
+                    out += "[" + ", ".join(expr(p) for p in inner) + "]"
+                else:
+                    fields = [p.split(":=", 1) for p in inner]
+                    out += "{" + ", ".join(f"{a.strip()}: {expr(b.strip())}" for a, b in fields) + "}"
+                i = k + 1
+                continue
+            enum = re.match(r"(track_\w+|modular_road_piece_kind)\.(\w+)", s[i:])
+            if enum:
+                out += f'"{enum.group(2)}"'
+                i += enum.end()
+                continue
+            if word in ("Mod", "Floor") and s[j:j + 1] == "[":
+                k = closing(s, j)
+                out += f"{word}(" + ", ".join(expr(p) for p in split_top(s[j + 1:k])) + ")"
+                i = k + 1
+                continue
+            out += word
+            i = j
+            continue
+        out += c
+        i += 1
+    return out
+
+
+def cond(s):
+    parts = []
+    for p in split_top(s):
+        bind = re.match(r"(\w+) := (.+)", p)
+        if bind:
+            parts.append(f"({bind.group(1)} = {expr(bind.group(2))}, true)")
+            continue
+        p = re.sub(r"(?<![<>:!=])=(?!=)", "===", p).replace("?", "")
+        p = re.sub(r"\band\b", "&&", re.sub(r"\bor\b", "||", p))
+        parts.append(expr(p))
+    return " && ".join(parts)
+
+
+def if_expr(s, i):
+    p = s.index("(", i)
+    q = closing(s, p)
+    b = s.index("{", q)
+    e = closing(s, b)
+    code = f"({cond(s[p + 1:q])}) ? {expr(s[b + 1:e].strip())} : "
+    m = re.match(r"\s*else\s*", s[e + 1:])
+    assert m, s
+    j = e + 1 + m.end()
+    if s.startswith("if (", j):
+        rest, j = if_expr(s, j)
+        return f"({code}{rest})", j
+    e = closing(s, j)
+    return f"({code}{expr(s[j + 1:e].strip())})", e + 1
+
+
+def block(lines, start, indent, returns):
+    """Translates the lines deeper than `indent`; returns (js, next index)."""
+    js, i, case_of = [], start, []
+    while i < len(lines) and lines[i][0] > indent:
+        ind, t = lines[i]
+        pad = " " * ind
+        nxt = i + 1
+        if t.startswith("case (") and t.endswith(":"):
+            js.append(f"{pad}switch ({expr(t[6:-2])}) {{")
+            j = nxt
+            while j < len(lines) and lines[j][0] > ind:
+                label = lines[j][1][:-2].strip()
+                body, k = block(lines, j + 1, lines[j][0], False)
+                js.append(f"{pad}  " + ("default" if label == "_" else f"case {expr(label)}") + ": {")
+                js += body + [f"{pad}    break;", f"{pad}  }}"]
+                j = k
+            js.append(pad + "}")
+            i = j
+            continue
+        value_if = re.match(r"(\w+) := if \((.*)\):$", t)
+        if value_if:
+            # `X := if (C):` followed by one value per branch
+            name, code = value_if.group(1), f"{pad}let {value_if.group(1)} = ({cond(value_if.group(2))}) ? "
+            assert lines[i + 2] == (ind, "else:"), t
+            js.append(f"{code}{expr(lines[i + 1][1])} : {expr(lines[i + 3][1])};")
+            i += 4
+            continue
+        loop = re.match(r"for \((\w+) := (.+)\.\.(.+)\):$", t)
+        branch = re.match(r"(else if|if) \((.*)\):$", t)
+        if loop:
+            v, a, b = loop.groups()
+            head = f"for (let {v} = {expr(a)}; {v} <= {expr(b)}; {v}++) {{"
+        elif branch:
+            head = f"{branch.group(1)} ({cond(branch.group(2))}) {{"
+        elif t == "else:":
+            head = "else {"
+        else:
+            head = None
+        if head:
+            body, i = block(lines, nxt, ind, False)
+            js += [pad + head] + body + [pad + "}"]
+            continue
+        m = re.match(r"set (\w+) (\+?=) (.*)$", t)
+        d = re.match(r"(?:var )?(\w+)(?::\w+)? :?= (.*)$", t)
+        if m:
+            name, op, val = m.groups()
+            js.append(f"{pad}{name}.push(...{expr(val)});" if val.startswith("array{") and op == "+="
+                      else f"{pad}{name} {op} {expr(val)};")
+        elif d:
+            js.append(f"{pad}let {d.group(1)} = {expr(d.group(2))};")
+        else:
+            last = nxt >= len(lines) or lines[nxt][0] <= indent
+            e = expr(t)
+            js.append(f"{pad}return ({e});" if returns and last else f"{pad}{e};")
+        i = nxt
+    return js, i
+
+
+def section(start, end):
+    return SRC[SRC.index(start):SRC.index(end)]
+
+
+builder = logical_lines(section("alpine_stage_builder := class:", "ResolveThemeForArchetype<public>("))
+fields, methods, i = [], [], 1
+while i < len(builder) and builder[i][0] > 0:
+    ind, t = builder[i]
+    sig = re.match(r"(\w+)\((.*)\)<transacts>:(\w+) =$", t)
+    if sig:
+        body, j = block(builder, i + 1, ind, sig.group(3) != "void")
+        if sig.group(1) not in HANDWRITTEN:
+            params = ", ".join(p.split(":")[0].strip() for p in split_top(sig.group(2)))
+            methods.append((sig.group(1), params, body))
+        i = j
+    else:
+        fields.append(re.match(r"(?:var )?(\w+)", t).group(1))
+        i += 1
+
+names = [m[0] for m in methods] + sorted(HANDWRITTEN)
+
+
+def qualify(line):
+    """Adds `this.` to fields and methods, leaving object keys and strings alone."""
+    pieces = re.split(r"(`[^`]*`)", line)
+    rx = r"(?<![\w.$])(" + "|".join(fields + names) + r")\b(?!:)"
+    return "".join(p if p.startswith("`") else re.sub(rx, r"this.\1", p) for p in pieces)
+
+
+gen = logical_lines(SRC[SRC.index("GenerateAlpineTrackWithMode<public>("):])
+gen_body, _ = block(gen, 1, 0, True)
+theme = logical_lines(section("ResolveThemeForArchetype<public>(", "# Selects stage archetype"))
+par = logical_lines(section("ComputeStageParTime<public>(", "# Generates a deterministic modular"))
+
+surface = {}
+for _, t in theme:
+    m = re.match(r'\(track_archetype\.(\w+), "([^"]+)", track_surface_type\.(\w+), "([^"]+)"\)', t)
+    if m:
+        surface.setdefault(m.group(1), []).append([m.group(2), m.group(3), m.group(4)])
+par_rows, key = {}, None
+for _, t in par[2:]:
+    if t.endswith("=>"):
+        key = t[:-2].strip().split(".")[-1]
+    else:
+        n = re.findall(r"\d+\.\d+", t)
+        par_rows[key] = [float(x) for x in n]
+
+call = HUD[HUD.index("TranslateCalloutText<public>("):]
+call = call[:call.index("\n    }")]
+english = dict(re.findall(r'\("([^"]+)", "([^"]+)"\)', call))
+
+PRELUDE = """// AUTO-GENERATED by tools/verse_to_js.py from verse/AlpineMX/spline_math.verse. Do not edit.
+// Copyright (c) 2026 David Bueno Vallejo and David Bueno Carmona · MIT License
+const Mod = (a, b) => ((a % b) + b) % b;
+const Floor = Math.floor, Abs = Math.abs;
+const IntToFloat = (v) => v;
+const ClampFloat = (v, a, b) => (v < a ? a : v > b ? b : v);
+const LerpFloat = (a, b, t) => a + (b - a) * t;
+const ComputeYawFromHorizontalDir = (d) => Math.atan2(d.Left, d.Forward);
+const VectorDistance = (a, b) => Math.hypot(b.Forward - a.Forward, b.Left - a.Left, b.Up - a.Up);
+const NormalizeOrForward = (v) => {
+  const n = Math.hypot(v.Forward, v.Left, v.Up);
+  return n > 0.001 ? { Forward: v.Forward / n, Left: v.Left / n, Up: v.Up / n } : { Forward: 1, Left: 0, Up: 0 };
+};
+// Same LCG as the game. BigInt keeps the 64-bit integer product exact.
+function NextRandomRange(state, min, max) {
+  const next = Number((BigInt(state) * 1103515245n + 12345n) % 2147483647n);
+  return [next, LerpFloat(min, max, next / 2147483647)];
+}
+"""
+
+CLASS_HEAD = """class AlpineStageBuilder {
+  constructor(init) {
+    Object.assign(this, {
+      RngState: 17, Points: [], ForkPoints: [], ForkSplitPos: null, HasFork: false, ModularPieces: [],
+      Checkpoints: [], Callouts: [], SkiJumpZones: [], VerticalLoops: [], CurF: 700, CurL: 0, CurU: 1500,
+      ApproxDist: 0, CheckpointIdx: 1, SkiJumpIdx: 1, MaxAbsLeftSeen: 1800,
+    }, init);
+  }
+  RollRange(min, max) {
+    const r = NextRandomRange(this.RngState, min, max);
+    this.RngState = r[0];
+    return r[1];
+  }
+  RollInt(maxExclusive) {
+    return maxExclusive <= 1 ? 0 : ClampFloat(Math.floor(this.RollRange(0, maxExclusive)), 0, maxExclusive - 1);
+  }
+  RecordLeftExtent(l) { this.MaxAbsLeftSeen = Math.max(this.MaxAbsLeftSeen, Math.abs(l)); }
+  AppendPoint(Position, WidthCm, BankRad, Zone) {
+    const prev = this.Points[this.Points.length - 1];
+    if (prev) this.ApproxDist += VectorDistance(prev.Position, Position);
+    this.CurF = Position.Forward; this.CurL = Position.Left; this.CurU = Position.Up;
+    this.RecordLeftExtent(Position.Left);
+    this.Points.push({ Position, WidthCm, BankRad, Zone });
+  }
+"""
+
+import json
+
+js = [PRELUDE, CLASS_HEAD]
+for name, params, body in methods:
+    js.append(f"  {name}({params}) {{\n" + "\n".join(qualify(b) for b in body) + "\n  }")
+js.append("}\n")
+js.append("const THEMES = " + json.dumps(surface, ensure_ascii=False) + ";")
+js.append("const PAR = " + json.dumps(par_rows) + ";")
+js.append("""function ResolveThemeForArchetype(arch, level) {
+  const rows = THEMES[arch] || THEMES.AlpineRidge;
+  const row = arch === "WhoopsCanyon" ? rows[level % 2 === 0 ? 0 : 1] : arch === "AlpineRidge" ? rows[level >= 9 ? 0 : 1] : rows[0];
+  return [arch, ...row];
+}
+const ARCHETYPES = ["AlpineRidge", "SkiJumping", "AlpineTrials", "AlpineGrandPrix", "GlacierDescent", "MountainPass", "SkyBridges", "WhoopsCanyon"];
+const ResolveStageTheme = (seed, level) => ResolveThemeForArchetype(ARCHETYPES[Mod(level - 1, 8)], level);
+function ComputeStageParTime(arch, length) {
+  const p = PAR[arch] || PAR._;
+  return ClampFloat(length / p[0], p[1], p[2]);
+}""")
+body = "\n".join(gen_body)
+body = re.sub(r"\bBuilder = \{", "Builder = new AlpineStageBuilder({", body)
+body = re.sub(r"(new AlpineStageBuilder\(\{.*\});", r"\1);", body)
+body = re.sub(r"\b(Theme|SignStep)\((\d)\)", r"\1[\2]", body)
+js.append("function GenerateAlpineTrackWithMode(Seed, DifficultyLevel, LockArchetype, ForcedArchetype) {\n  let M4, M8;\n" + body + "\n}")
+js.append("const CALLOUTS_EN = " + json.dumps(english, ensure_ascii=False) + ";")
+js.append("window.AlpineTrack = { generate: GenerateAlpineTrackWithMode, ARCHETYPES, CALLOUTS_EN };\n")
+text = "\n".join(js).replace("let M4, M8;", "let M4, M8;", 1)
+# `M` is bound inside conditions of a few builder methods
+text = re.sub(r"\(M = Mod", "(M = Mod", text).replace("const Floor =", "let M;\nconst Floor =", 1)
+OUT.write_text("(() => {\n" + text + "})();\n", encoding="utf-8", newline="\n")
+print(f"{OUT.relative_to(ROOT)}: {len(methods)} builder methods, {len(english)} callouts")

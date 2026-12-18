@@ -1,0 +1,56 @@
+<p align="center"><a href="https://davidbuenov.github.io/dbv-alpine-ridge-mx/"><img src="docs/images/og.jpg" alt="DBV Alpine Ridge MX" width="820"></a></p>
+
+# DBV Alpine Ridge MX
+
+[English](README.md) · **Español**
+
+Motocross alpino para Fortnite, de uno a cuatro jugadores, hecho con **UEFN y Verse**. Todas las pistas se generan por código: la misma semilla da siempre la misma etapa.
+
+**[Página del juego, con un generador de pistas interactivo](https://davidbuenov.github.io/dbv-alpine-ridge-mx/)** · [Vídeo](https://youtu.be/3qiOUTIEWHk) · [Manual para jugadores (PDF)](docs/manual/Alpine-Ridge-MX-Guide-ES-Player.pdf) · [Manual para desarrolladores (PDF)](docs/manual/Alpine-Ridge-MX-Guide-ES-Dev.pdf)
+
+> **Jugar:** próximamente en Fortnite. El código de la isla aparecerá aquí. <!-- ISLAND-CODE -->
+
+## El juego
+
+- 8 estilos de etapa, desde Ski Jumping hasta Trials Alpino 2.5D con cámara lateral, y Arcade Mix, que los encadena todos.
+- 4 copas que cambian los trazados de cada estilo y un modo Freestyle sin fin.
+- Nitro recargable, cinco trucos aéreos que se encadenan, mejoras para la moto y seis pilotos con ventajas propias.
+- Medallas, récords personales y progreso guardado entre sesiones.
+- Banda sonora original de ocho temas. Se juega en español y en inglés.
+
+## El código
+
+Los siete archivos Verse están en [`verse/AlpineMX`](verse/AlpineMX):
+
+| Archivo | Qué hace |
+| --- | --- |
+| [`spline_math.verse`](verse/AlpineMX/spline_math.verse) | Splines Catmull-Rom, azar determinista y construcción de cada sector de pista |
+| [`track_generator_component.verse`](verse/AlpineMX/track_generator_component.verse) | Componente de Scene Graph que coloca la pista, los soportes y los obstáculos |
+| [`race_manager_component.verse`](verse/AlpineMX/race_manager_component.verse) | La carrera: motos, checkpoints, caídas, nitro, trucos, cámaras y multijugador |
+| [`progression_state.verse`](verse/AlpineMX/progression_state.verse) | Monedas, mejoras, pilotos, copas y medallas persistentes |
+| [`race_hud.verse`](verse/AlpineMX/race_hud.verse) | HUD en directo, avisos del copiloto y tarjeta de victoria |
+| [`garage_ui.verse`](verse/AlpineMX/garage_ui.verse) | Menú en carrera |
+| [`front_end_ui.verse`](verse/AlpineMX/front_end_ui.verse) | Portada, galerías, créditos y cambio de idioma |
+
+Un buen punto de partida es `GenerateAlpineTrackWithMode`, en `spline_math.verse`.
+
+### Qué no está aquí
+
+Este repositorio contiene el código fuente, no el proyecto completo de UEFN. Faltan el mapa, los modelos, los materiales, las texturas y la configuración de los dispositivos, así que **no compila por sí solo**. Para reutilizar un archivo, cambia las rutas `/davidbuenov@fortnite.com/UEFNBootcampVerseProject/...` de sus líneas `using` por las de tu proyecto y aporta los recursos que usa. Uno de ellos, `T_WinnerTrophy`, viene de la carpeta `Dia4`, que pertenece a los ejercicios del bootcamp.
+
+## Organización
+
+- `verse/AlpineMX`: el código del juego.
+- `manual`: fuentes Typst del manual, en español e inglés.
+- `docs`: la página web, servida con GitHub Pages.
+- `tools/verse_to_js.py`: convierte el generador real de Verse a JavaScript para la web. Hay que ejecutarlo de nuevo si cambia `spline_math.verse`.
+
+## Créditos
+
+Creado por David Bueno Vallejo y David Bueno Carmona durante el bootcamp profesional de UEFN 2026, con la ayuda de [DBV Unreal AI](https://github.com/davidbuenov/dbv-unreal-ai) y [dbv-specs-ops](https://github.com/davidbuenov/dbv-specs-ops). La banda sonora se generó con Gemini y el modelo del gorila con Tripo.
+
+## Licencia
+
+El código se publica con [licencia MIT](LICENSE). Las ilustraciones, la música, el logotipo y las capturas quedan fuera de esa licencia.
+
+Este proyecto no está patrocinado, respaldado ni administrado por Epic Games, Inc. Fortnite, Unreal Engine y UEFN son marcas de Epic Games, Inc.

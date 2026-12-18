@@ -1,0 +1,7 @@
+* text=auto
+*.verse text linguist-language=Verse linguist-detectable
+docs/assets/track-generator.js linguist-generated
+*.pdf binary
+*.mp3 binary
+*.webp binary
+*.woff2 binary

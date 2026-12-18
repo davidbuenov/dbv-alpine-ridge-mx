@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 345" width="860" height="345">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="860" height="345" rx="10" fill="#F8FAFC"/>
+  <text x="430" y="28" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#163A5F">DBV Alpine Ridge MX — Hybrid Scene Graph Architecture (UEFN 44.00 · Phase 3)</text>
+
+  <!-- Layer 1: Static Alpine World & Pooled Props -->
+  <rect x="20" y="48" width="252" height="278" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.5"/>
+  <rect x="20" y="48" width="252" height="32" rx="8" fill="#163A5F"/>
+  <text x="146" y="69" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">1. Alpine World (MotocrossAlpino)</text>
+
+  <rect x="34" y="92" width="224" height="50" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="146" y="109" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#163A5F">Mountain Biome &amp; Village Street</text>
+  <text x="146" y="123" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">9 peaks, 8 cliffs, Alpine Village, Ice House</text>
+  <text x="146" y="135" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">Hut B tunnel &amp; Carrera tirewalls/flags</text>
+
+  <rect x="34" y="152" width="224" height="50" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="146" y="169" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#163A5F">PBR Shaders &amp; Unified Arches</text>
+  <text x="146" y="183" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">M_Alpine_Base (Dirt/Snow/Asphalt/Gravel)</text>
+  <text x="146" y="195" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">M_Alpine_WoodPlanks &amp; M_Alpine_ArchBanner</text>
+
+  <rect x="34" y="212" width="224" height="50" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
+  <text x="146" y="229" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#163A5F">GrandPrixPool &amp; Dynamic Kaiju</text>
+  <text x="146" y="243" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">26 pooled Racetrack Gallery props (GP)</text>
+  <text x="146" y="255" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">Finish-line SM_Gorila_Kaiju (29.7k tris)</text>
+
+  <rect x="34" y="272" width="224" height="42" rx="5" fill="#DBEAFE" stroke="#60A5FA"/>
+  <text x="146" y="289" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="#1E3A8A">Origin Pad &amp; 3D Rider Paddock</text>
+  <text x="146" y="303" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#1E40AF">Z=1500 · 6 Rider Showcases · 2 Bike Fleets</text>
+
+  <!-- Layer 2: Verse Scene Graph (6 Files) -->
+  <rect x="304" y="48" width="252" height="278" rx="8" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.5"/>
+  <rect x="304" y="48" width="252" height="32" rx="8" fill="#6D28D9"/>
+  <text x="430" y="69" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">2. Verse Scene Graph (6 Modules)</text>
+
+  <rect x="318" y="92" width="224" height="50" rx="5" fill="#FFFFFF" stroke="#C4B5FD"/>
+  <text x="430" y="109" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#5B21B6">spline_math + track_generator</text>
+  <text x="430" y="123" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">7 archetypes (incl. Ski Jump &amp; Grand Prix)</text>
+  <text x="430" y="135" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">Chord slabs, ~22m safe zones, Truss Arches</text>
+
+  <rect x="318" y="152" width="224" height="50" rx="5" fill="#FFFFFF" stroke="#C4B5FD"/>
+  <text x="430" y="169" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#5B21B6">race_manager_component.verse</text>
+  <text x="430" y="183" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">Stage loop, anti-loop respawn, Turbo Nitro,</text>
+  <text x="430" y="195" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">Stunt combos, Ski Jump scoring, auto Lv+1</text>
+
+  <rect x="318" y="212" width="224" height="50" rx="5" fill="#FFFFFF" stroke="#C4B5FD"/>
+  <text x="430" y="229" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#5B21B6">progression_state.verse</text>
+  <text x="430" y="243" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">weak_map persistence (Coins, 4 Upgrades,</text>
+  <text x="430" y="255" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">Sport Bike, 6 Riders, MP Guardrails, Boards)</text>
+
+  <rect x="318" y="272" width="224" height="42" rx="5" fill="#EDE9FE" stroke="#A78BFA"/>
+  <text x="430" y="289" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="#4C1D95">race_hud.verse + garage_ui.verse</text>
+  <text x="430" y="303" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#5B21B6">Live HUD, Tutorials &amp; 3-Tab Garage [B]</text>
+
+  <!-- Layer 3: Epic Device Boundaries -->
+  <rect x="588" y="48" width="252" height="278" rx="8" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+  <rect x="588" y="48" width="252" height="32" rx="8" fill="#0F766E"/>
+  <text x="714" y="69" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">3. Epic Device Boundaries</text>
+
+  <rect x="602" y="92" width="224" height="50" rx="5" fill="#FFFFFF" stroke="#5EEAD4"/>
+  <text x="714" y="109" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F766E">DirtBike &amp; Sportbike Spawners</text>
+  <text x="714" y="123" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">Off-road Dirt Bike + unlockable Sport Bike</text>
+  <text x="714" y="135" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">(built-in Shift Boost + fort_vehicle IsInAir)</text>
+
+  <rect x="602" y="152" width="224" height="50" rx="5" fill="#FFFFFF" stroke="#5EEAD4"/>
+  <text x="714" y="169" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F766E">Modulator &amp; 3 Input Triggers</text>
+  <text x="714" y="183" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">movement_modulator_device (Speed/Turbo)</text>
+  <text x="714" y="195" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">LMB/R2 Turbo · RMB/L2 Tricks · [B] Garage</text>
+
+  <rect x="602" y="212" width="224" height="50" rx="5" fill="#FFFFFF" stroke="#5EEAD4"/>
+  <text x="714" y="229" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#0F766E">6 Character + Disguise Devices</text>
+  <text x="714" y="243" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">Interactive Paddock mannequins (PlayEmote)</text>
+  <text x="714" y="255" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#475569">Optional Team Racing Uniform toggle</text>
+
+  <rect x="602" y="272" width="224" height="42" rx="5" fill="#CCFBF1" stroke="#2DD4BF"/>
+  <text x="714" y="289" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="#115E59">Minimap &amp; HUD Isolation</text>
+  <text x="714" y="303" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#0F766E">MapController + 5 MapIndicators + HUDCtrl</text>
+
+  <!-- Connectors -->
+  <line x1="272" y1="186" x2="302" y2="186" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="556" y1="186" x2="586" y2="186" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+</svg>
