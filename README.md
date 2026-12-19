@@ -8,7 +8,7 @@ Alpine motocross for Fortnite, for one to four players, built with **UEFN and Ve
 
 **[Game page, with an interactive track generator](https://davidbuenov.github.io/dbv-alpine-ridge-mx/en/)** · [Gameplay video](https://youtu.be/3qiOUTIEWHk) · [Player guide (PDF)](docs/manual/Alpine-Ridge-MX-Guide-EN-Player.pdf) · [Developer guide (PDF)](docs/manual/Alpine-Ridge-MX-Guide-EN-Dev.pdf)
 
-> **Play it:** coming soon to Fortnite. The island code will appear here. <!-- ISLAND-CODE -->
+> **[Play it in Fortnite](https://www.fortnite.com/@davidbuenov/2324-6614-2329)** · Island code: `2324-6614-2329` <!-- ISLAND-CODE -->
 
 ## The game
 
