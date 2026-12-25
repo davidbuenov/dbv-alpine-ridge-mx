@@ -75,6 +75,8 @@ section { padding-block: clamp(72px, 10vw, 128px); }
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(7, 13, 34, .9) 0%, rgba(7, 13, 34, .72) 36%, rgba(7, 13, 34, 0) 64%); }
 .hero .wrap { width: 100%; padding-block: 56px 130px; }
 .hero-copy { max-width: 520px; }
+.hero .hero-eyebrow { margin: 0 0 14px; color: var(--amber-hi); font-size: .85rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.badge-version { display: inline-block; margin-right: 6px; padding: 2px 9px; border: 1px solid rgba(255, 176, 32, .4); border-radius: 20px; background: rgba(255, 176, 32, .14); text-transform: none; }
 .hero-logo { width: min(400px, 88%); margin-bottom: 26px; }
 .hero h1 { font-size: clamp(1.6rem, 3.1vw, 2.3rem); line-height: 1.15; }
 .hero p { margin-top: 16px; font-size: 1.15rem; color: #dfeaff; text-wrap: pretty; }
