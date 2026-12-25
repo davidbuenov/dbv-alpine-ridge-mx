@@ -126,7 +126,8 @@
     const arch = form.mode.value, level = +form.level.value;
     const idx = AlpineTrack.ARCHETYPES.indexOf(arch);
     const seed = (form.cup.value === "free" ? custom : CUP_SEEDS[+form.cup.value]) + idx * 31 + (level - 1) * 17;
-    const T = AlpineTrack.generate(seed, level, true, arch);
+    const cup = form.cup.value === "free" ? 4 : +form.cup.value;
+    const T = AlpineTrack.generate(seed, level, true, arch, cup);
     const gp = arch === "AlpineGrandPrix";
     const pts = samplePoints(gp ? T.ControlPoints.slice(0, 6) : T.ControlPoints);
     const samples = gp ? samplePieces(T.ModularRoadPieces, pts) : pts;
@@ -134,8 +135,10 @@
     $("#out-level").textContent = level;
     $("#s-seed").textContent = seed;
     $("#s-length").textContent = `${Math.round(T.TotalLengthCm / 100).toLocaleString(ES ? "es-ES" : "en-US")} m`;
-    $("#s-plat").textContent = fmt(T.StageParTimeSec * 0.92);
-    $("#s-gold").textContent = fmt(T.StageParTimeSec * 1.12);
+    // Recorte por copa y nivel, como GetMedalTimeFactor en el juego (Freestyle = Clásica).
+    const par = T.StageParTimeSec * (([1, 0.97, 0.94, 0.9][cup] || 1) - 0.005 * Math.min(8, level - 1));
+    $("#s-plat").textContent = fmt(par * 0.92);
+    $("#s-gold").textContent = fmt(par * 1.12);
     canvas.setAttribute("aria-label", (ES ? "Mapa de la pista. Retos en orden: " : "Track map. Obstacles in order: ") + T.Callouts.map(label).join(", "));
     cancelAnimationFrame(raf);
     if (calm || still === true) return draw(1);

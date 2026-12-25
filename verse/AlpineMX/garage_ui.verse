@@ -35,6 +35,7 @@ garage_ui_delegate<public> := interface:
     HandleGarageShuffleTracks<public>(Player:player):void
     HandleGarageToggleMusic<public>(Player:player):void
     HandleGarageToggleSfx<public>(Player:player):void
+    HandleGarageCycleHud<public>(Player:player):void
 
 # Small helper binding a button click to a parameterized callback cleanly in Verse.
 garage_button_binder := class:
@@ -43,8 +44,10 @@ garage_button_binder := class:
     ActionKind:int
     ParamA:int
     ParamB:int
+    Modal:player_garage_modal
 
     OnButtonClicked(Msg:widget_message):void =
+        Modal.RememberFocus(ActionKind, ParamA, ParamB)
         if (ActionKind = 0):
             Delegate.HandleGarageTabSwitch(TargetPlayer, ParamA, ParamB)
         else if (ActionKind = 1):
@@ -73,12 +76,35 @@ garage_button_binder := class:
             Delegate.HandleGarageToggleMusic(TargetPlayer)
         else if (ActionKind = 14):
             Delegate.HandleGarageToggleSfx(TargetPlayer)
+        else if (ActionKind = 15):
+            Delegate.HandleGarageCycleHud(TargetPlayer)
         else:
             Delegate.HandleGarageClose(TargetPlayer)
 
+# One menu button plus its place in the menu (row, and horizontal centre from 0 to 1).
+# It uses the basic `button` because it is the only one with HighlightEvent (it tells when it gets the focus).
+garage_nav_button := class:
+    RootButton:button
+    Bg:color_block
+    Label:text_block
+    IdleBg:color
+    IdleText:color
+    NavRow:int
+    NavX:float
+    Modal:player_garage_modal
+
+    OnHighlight(Msg:widget_message):void =
+        Bg.SetColor(MakeColorFromSRGB(1.0, 1.0, 1.0))
+        Label.SetTextColor(MakeColorFromSRGB(0.03, 0.06, 0.12))
+        Modal.HandleNavHighlight(Self)
+
+    OnUnhighlight(Msg:widget_message):void =
+        Bg.SetColor(IdleBg)
+        Label.SetTextColor(IdleText)
+
 # Clean AAA-style tabbed modal ("Alpine Dark Glass"):
 #   - Fixed 920 px inner width so switching tabs never jumps the frame.
-#   - Strict button hierarchy: ONE button_loud primary CTA ("BACK TO THE RACE"), uniform button_quiet everywhere else.
+#   - Strict button hierarchy: ONE yellow primary CTA ("BACK TO THE RACE"), uniform blue buttons everywhere else.
 #   - Active tabs highlighted with a 3 px luminous underline instead of oversized loud pills.
 #   - Cards feature 1 px borders, 4 px category color accent strips, Fill x Fill symmetric grids, and left-aligned copy.
 player_garage_modal<public> := class:
@@ -88,6 +114,13 @@ player_garage_modal<public> := class:
     var ActiveCard<private>:?widget = false
     var PendingFocusWidget<private>:?widget = false
     var NextFocusUpgradeIdx<public>:int = -1
+    # Button (action, param) that keeps the focus after the next rebuild; -1 = the active tab.
+    # 20 / 21 = next / previous level in RECORDS (their level number changes on every press).
+    var FocusKind<private>:int = -1
+    var FocusParam<private>:int = 0
+    # Buttons of the card on screen and the last one that had the focus.
+    var NavItems<private>:[]garage_nav_button = array{}
+    var LastNav<private>:?garage_nav_button = false
     var CurrentTab<public>:int = 3
     var ViewingLevel<public>:int = 1
     var IsOpen<public>:logic = false
@@ -95,6 +128,13 @@ player_garage_modal<public> := class:
     var Lang<public>:int = 0
     var MusicOn<public>:logic = true
     var SfxOn<public>:logic = true
+    var MusicLevel<public>:int = 2
+    var SfxLevel<public>:int = 2
+    # 0 = Minimal, 1 = Normal, 2 = Full.
+    var HudMode<public>:int = 1
+    # Cup and mode of the records shown in RECORDS (see MakeRecordKeyBase), and their on-screen name.
+    var RecordKeyBase<public>:int = MinRecordKey
+    var RecordScopeLabel<public>:string = "ARCADE MIX"
 
     # Opens or refreshes the modal with the latest profile, game mode & dual leaderboard snapshot.
     # Keeps a single root canvas alive while open so ui_input_mode.All never drops 1->0->1
@@ -120,6 +160,8 @@ player_garage_modal<public> := class:
 
         if (PlayerUI := GetPlayerUI[OwnerPlayer]):
             set PendingFocusWidget = false
+            set NavItems = array{}
+            set LastNav = false
             NewCard := BuildModalCard(
                 Profile,
                 SafeTab,
@@ -171,6 +213,18 @@ player_garage_modal<public> := class:
 
             if (FocusW := PendingFocusWidget?):
                 PlayerUI.SetFocus(FocusW)
+            set FocusKind = -1
+
+    RememberFocus<public>(ActionKind:int, ParamA:int, ParamB:int):void =
+        set FocusParam = ParamA
+        if (ActionKind <> 0):
+            set FocusKind = ActionKind
+        else if (ParamA = CurrentTab and ParamB > ViewingLevel):
+            set FocusKind = 20
+        else if (ParamA = CurrentTab and ParamB < ViewingLevel):
+            set FocusKind = 21
+        else:
+            set FocusKind = -1
 
     # Removes the interactive modal cleanly and restores normal driving input.
     Close<public>():void =
@@ -181,34 +235,139 @@ player_garage_modal<public> := class:
         set ActiveCard = false
         set PendingFocusWidget = false
         set NextFocusUpgradeIdx = -1
+        set FocusKind = -1
+        set NavItems = array{}
+        set LastNav = false
         set IsOpen = false
+
+    # The gamepad jumps to the button whose centre is nearest, which can skip a whole row
+    # (STUNT KIT -> BACK TO THE RACE over the bikes). When a row is skipped, the focus goes back to it.
+    HandleNavHighlight(Item:garage_nav_button):void =
+        var Accepted:garage_nav_button = Item
+        if (Prev := LastNav?):
+            MaybeSkipped := FindSkippedButton(Prev, Item)
+            if (Skipped := MaybeSkipped?):
+                set Accepted = Skipped
+                if (PlayerUI := GetPlayerUI[OwnerPlayer]):
+                    PlayerUI.SetFocus(Skipped.RootButton)
+        set LastNav = option{Accepted}
+
+    # Button of the first row between both that is closest to the column of Prev (left one on a tie).
+    FindSkippedButton<private>(Prev:garage_nav_button, Item:garage_nav_button):?garage_nav_button =
+        var Best:?garage_nav_button = false
+        for (Cand : NavItems):
+            IsBetween := if (Prev.NavRow < Cand.NavRow, Cand.NavRow < Item.NavRow):
+                true
+            else if (Item.NavRow < Cand.NavRow, Cand.NavRow < Prev.NavRow):
+                true
+            else:
+                false
+            if (IsBetween?):
+                if (Current := Best?):
+                    CandRows := Abs(Cand.NavRow - Prev.NavRow)
+                    CurrentRows := Abs(Current.NavRow - Prev.NavRow)
+                    if (CandRows < CurrentRows):
+                        set Best = option{Cand}
+                    else if (CandRows = CurrentRows, Abs(Cand.NavX - Prev.NavX) < Abs(Current.NavX - Prev.NavX)):
+                        set Best = option{Cand}
+                else:
+                    set Best = option{Cand}
+        Best
+
+    # Row and column of an item inside a two-column grid.
+    GridRow<private>(Idx:int):int =
+        if (Row := Quotient[Idx, 2]) { Row } else { 0 }
+
+    GridX<private>(Idx:int):float =
+        if (Mod[Idx, 2] = 0) { 0.25 } else { 0.75 }
 
     # --- UI DESIGN SYSTEM PRIMITIVES ---
 
     # Uniform quiet button (identical height across all tabs, cards, and grids).
-    MakeQuietButton<private>(Label:string, ActionKind:int, ParamA:int, ParamB:int):button_quiet =
-        Binder := garage_button_binder{
-            TargetPlayer := OwnerPlayer,
-            Delegate := Delegate,
-            ActionKind := ActionKind,
-            ParamA := ParamA,
-            ParamB := ParamB
-        }
-        Btn := button_quiet{DefaultText := GarageMsg(Label)}
-        Btn.OnClick().Subscribe(Binder.OnButtonClicked)
+    # NavRow: 0 = tabs, 1..n = tab content from top to bottom, 100 = BACK TO THE RACE, 101 = footer shortcuts.
+    # NavX: horizontal centre of the button (0 = left edge of the panel, 1 = right edge).
+    MakeQuietButton<private>(Label:string, ActionKind:int, ParamA:int, ParamB:int, NavRow:int, NavX:float):button =
+        Btn := MakeNavButton(
+            Label, ActionKind, ParamA, ParamB, NavRow, NavX,
+            MakeColorFromSRGB(0.20, 0.32, 0.48), MakeColorFromSRGB(0.97, 0.99, 1.0), 15.0, 32.0
+        )
+        if (ActionKind <> 0, FocusKind = ActionKind, FocusParam = ParamA):
+            set PendingFocusWidget = option{Btn}
         Btn
 
     # Single primary CTA button (used ONLY for the bottom "BACK TO THE RACE" action).
-    MakePrimaryCtaButton<private>(Label:string, ActionKind:int, ParamA:int, ParamB:int):button_loud =
+    MakePrimaryCtaButton<private>(Label:string, ActionKind:int, ParamA:int, ParamB:int):button =
+        MakeNavButton(
+            Label, ActionKind, ParamA, ParamB, 100, 0.5,
+            MakeColorFromSRGB(1.0, 0.92, 0.10), MakeColorFromSRGB(0.05, 0.05, 0.10), 20.0, 44.0
+        )
+
+    MakeNavButton<private>(
+        Label:string,
+        ActionKind:int,
+        ParamA:int,
+        ParamB:int,
+        NavRow:int,
+        NavX:float,
+        BgColor:color,
+        TextColor:color,
+        TextSize:float,
+        HeightPx:float
+    ):button =
         Binder := garage_button_binder{
             TargetPlayer := OwnerPlayer,
             Delegate := Delegate,
             ActionKind := ActionKind,
             ParamA := ParamA,
-            ParamB := ParamB
+            ParamB := ParamB,
+            Modal := Self
         }
-        Btn := button_loud{DefaultText := GarageMsg(Label)}
+        BgBlock := color_block{
+            DefaultColor := BgColor,
+            DefaultOpacity := 1.0,
+            DefaultDesiredSize := vector2{X := 40.0, Y := HeightPx}
+        }
+        LabelBlock := text_block{
+            DefaultText := GarageMsg(Label),
+            DefaultTextColor := TextColor,
+            DefaultTextSize := TextSize,
+            DefaultJustification := text_justification.Center
+        }
+        Btn := button{
+            Slot := button_slot{
+                Widget := overlay{
+                    Slots := array{
+                        overlay_slot{
+                            Widget := BgBlock,
+                            HorizontalAlignment := horizontal_alignment.Fill,
+                            VerticalAlignment := vertical_alignment.Fill
+                        },
+                        overlay_slot{
+                            Widget := LabelBlock,
+                            HorizontalAlignment := horizontal_alignment.Center,
+                            VerticalAlignment := vertical_alignment.Center,
+                            Padding := margin{Left := 12.0, Right := 12.0}
+                        }
+                    }
+                },
+                HorizontalAlignment := horizontal_alignment.Fill,
+                VerticalAlignment := vertical_alignment.Fill
+            }
+        }
+        NavItem := garage_nav_button{
+            RootButton := Btn,
+            Bg := BgBlock,
+            Label := LabelBlock,
+            IdleBg := BgColor,
+            IdleText := TextColor,
+            NavRow := NavRow,
+            NavX := NavX,
+            Modal := Self
+        }
+        set NavItems += array{NavItem}
         Btn.OnClick().Subscribe(Binder.OnButtonClicked)
+        Btn.HighlightEvent().Subscribe(NavItem.OnHighlight)
+        Btn.UnhighlightEvent().Subscribe(NavItem.OnUnhighlight)
         Btn
 
     # Wraps a uniform tab button with a crisp 3 px luminous underline when active (zero height jumping!).
@@ -312,6 +471,73 @@ player_garage_modal<public> := class:
                     HorizontalAlignment := horizontal_alignment.Fill,
                     VerticalAlignment := vertical_alignment.Fill,
                     Padding := margin{Left := 1.0, Top := 1.0, Right := 1.0, Bottom := 1.0}
+                }
+            }
+        }
+
+    # Card whose button fills the whole width, with its description below. Gamepad navigation is geometric
+    # (Verse has no "neighbour" setting), so full-width buttons are what makes every direction reach
+    # the button seen next to it.
+    MakeActionCard<private>(
+        Btn:widget,
+        Desc:string,
+        Hint:string,
+        BgColor:color,
+        BorderColor:color,
+        AccentColor:color
+    ):widget =
+        var CardSlots:[]stack_box_slot = array{
+            stack_box_slot{Widget := Btn, HorizontalAlignment := horizontal_alignment.Fill},
+            stack_box_slot{
+                Widget := text_block{
+                    DefaultText := GarageMsg(Desc),
+                    DefaultTextColor := MakeColorFromSRGB(0.72, 0.84, 0.95),
+                    DefaultTextSize := 11.5,
+                    DefaultJustification := text_justification.Left
+                },
+                HorizontalAlignment := horizontal_alignment.Left,
+                Padding := margin{Left := 4.0, Top := 3.0}
+            }
+        }
+        if (Hint.Length > 0):
+            set CardSlots += array{
+                stack_box_slot{
+                    Widget := text_block{
+                        DefaultText := GarageMsg(Hint),
+                        DefaultTextColor := MakeColorFromSRGB(1.0, 0.84, 0.32),
+                        DefaultTextSize := 11.0,
+                        DefaultJustification := text_justification.Left
+                    },
+                    HorizontalAlignment := horizontal_alignment.Left,
+                    Padding := margin{Left := 4.0, Top := 2.0}
+                }
+            }
+        WrapAccentCard(
+            stack_box{Orientation := orientation.Vertical, Slots := CardSlots},
+            BgColor,
+            BorderColor,
+            AccentColor,
+            8.0,
+            6.0
+        )
+
+    # Two equal halves, aligned with the two-column card grids.
+    MakeHalfRow<private>(LeftWidget:widget, RightWidget:widget):widget =
+        stack_box{
+            Orientation := orientation.Horizontal,
+            Slots := array{
+                stack_box_slot{
+                    Widget := LeftWidget,
+                    Distribution := option{1.0},
+                    HorizontalAlignment := horizontal_alignment.Fill,
+                    VerticalAlignment := vertical_alignment.Center,
+                    Padding := margin{Right := 10.0}
+                },
+                stack_box_slot{
+                    Widget := RightWidget,
+                    Distribution := option{1.0},
+                    HorizontalAlignment := horizontal_alignment.Fill,
+                    VerticalAlignment := vertical_alignment.Center
                 }
             }
         }
@@ -525,12 +751,12 @@ player_garage_modal<public> := class:
         }
 
         # Uniform navigation bar: ALL buttons are button_quiet (identical height) + luminous active underline.
-        HomeBtn := MakeQuietButton(Tr(L, "⌂ INICIO", "⌂ HOME"), 10, 0, 0)
-        Tab3Btn := MakeQuietButton(Tr(L, "MODO", "MODE"), 0, 3, BoardLevel)
-        Tab4Btn := MakeQuietButton(Tr(L, "COPAS", "CUPS"), 0, 4, BoardLevel)
-        Tab0Btn := MakeQuietButton(Tr(L, "GARAJE", "GARAGE"), 0, 0, BoardLevel)
-        Tab1Btn := MakeQuietButton(Tr(L, "PILOTOS", "RIDERS"), 0, 1, BoardLevel)
-        Tab2Btn := MakeQuietButton(Tr(L, "RÉCORDS", "RECORDS"), 0, 2, BoardLevel)
+        HomeBtn := MakeQuietButton(Tr(L, "⌂ INICIO", "⌂ HOME"), 10, 0, 0, 0, 0.07)
+        Tab3Btn := MakeQuietButton(Tr(L, "MODO", "MODE"), 0, 3, BoardLevel, 0, 0.26)
+        Tab4Btn := MakeQuietButton(Tr(L, "COPAS", "CUPS"), 0, 4, BoardLevel, 0, 0.42)
+        Tab0Btn := MakeQuietButton(Tr(L, "GARAJE", "GARAGE"), 0, 0, BoardLevel, 0, 0.59)
+        Tab1Btn := MakeQuietButton(Tr(L, "PILOTOS", "RIDERS"), 0, 1, BoardLevel, 0, 0.75)
+        Tab2Btn := MakeQuietButton(Tr(L, "RÉCORDS", "RECORDS"), 0, 2, BoardLevel, 0, 0.92)
 
         ActiveTabBtn := if (TabIdx = 3) { Tab3Btn } else if (TabIdx = 4) { Tab4Btn } else if (TabIdx = 0) { Tab0Btn } else if (TabIdx = 1) { Tab1Btn } else { Tab2Btn }
         set PendingFocusWidget = option{ActiveTabBtn}
@@ -591,38 +817,31 @@ player_garage_modal<public> := class:
         else:
             BuildLeaderboardsTab(Profile, BoardLevel, TimeEntries, StuntEntries)
 
-        # Structured Footer: quick stage shortcuts + audio toggles on the left, ONE primary CTA ("BACK TO THE RACE") on the right.
-        CpResetBtn := MakeQuietButton(Tr(L, "RECOLOCAR EN CP", "RESPAWN AT CP"), 7, 0, 0)
-        StageResetBtn := MakeQuietButton(Tr(L, "REINICIAR ETAPA", "RESTART STAGE"), 8, 0, 0)
-        MusicLbl := if (MusicOn?) { Tr(L, "♪ MÚSICA: ON", "♪ MUSIC: ON") } else { Tr(L, "♪ MÚSICA: OFF", "♪ MUSIC: OFF") }
-        SfxLbl := if (SfxOn?) { "SFX: ON" } else { "SFX: OFF" }
-        MusicBtn := MakeQuietButton(MusicLbl, 13, 0, 0)
-        SfxBtn := MakeQuietButton(SfxLbl, 14, 0, 0)
-        FooterLeft := stack_box{
+        # Structured Footer: ONE primary CTA ("BACK TO THE RACE"), then a row with stage shortcuts + audio toggles.
+        CpResetBtn := MakeQuietButton(Tr(L, "RECOLOCAR EN CP", "RESPAWN AT CP"), 7, 0, 0, 101, 0.125)
+        StageResetBtn := MakeQuietButton(Tr(L, "REINICIAR ETAPA", "RESTART STAGE"), 8, 0, 0, 101, 0.375)
+        MusicVol := GetVolumeName(MusicOn, MusicLevel)
+        MusicLbl := Tr(L, "♪ MÚSICA: {MusicVol}", "♪ MUSIC: {MusicVol}")
+        SfxLbl := "SFX: {GetVolumeName(SfxOn, SfxLevel)}"
+        HudBtn := MakeQuietButton("HUD: {GetHudModeName(L, HudMode)}", 15, 0, 0, 101, 0.59)
+        MusicBtn := MakeQuietButton(MusicLbl, 13, 0, 0, 101, 0.76)
+        SfxBtn := MakeQuietButton(SfxLbl, 14, 0, 0, 101, 0.92)
+        OptionsRow := stack_box{
             Orientation := orientation.Horizontal,
             Slots := array{
-                stack_box_slot{Widget := CpResetBtn, VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 6.0}},
-                stack_box_slot{Widget := StageResetBtn, VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 8.0}},
-                stack_box_slot{Widget := MakeVertDivider(24.0), VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 8.0}},
-                stack_box_slot{Widget := MusicBtn, VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 6.0}},
-                stack_box_slot{Widget := SfxBtn, VerticalAlignment := vertical_alignment.Center}
+                stack_box_slot{Widget := HudBtn, Distribution := option{1.0}, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Right := 8.0}},
+                stack_box_slot{Widget := MusicBtn, Distribution := option{1.0}, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Right := 8.0}},
+                stack_box_slot{Widget := SfxBtn, Distribution := option{1.0}, HorizontalAlignment := horizontal_alignment.Fill}
             }
         }
+        # The primary CTA spans the full width right below the tab content, so "down" from any last card reaches it.
         ResumeBtn := MakePrimaryCtaButton(Tr(L, "▶  VOLVER A LA CARRERA", "▶  BACK TO THE RACE"), 99, 0, 0)
+        UtilityRow := MakeHalfRow(MakeHalfRow(CpResetBtn, StageResetBtn), OptionsRow)
         FooterBar := stack_box{
-            Orientation := orientation.Horizontal,
+            Orientation := orientation.Vertical,
             Slots := array{
-                stack_box_slot{
-                    Widget := FooterLeft,
-                    HorizontalAlignment := horizontal_alignment.Left,
-                    VerticalAlignment := vertical_alignment.Center,
-                    Distribution := option{1.0}
-                },
-                stack_box_slot{
-                    Widget := ResumeBtn,
-                    HorizontalAlignment := horizontal_alignment.Right,
-                    VerticalAlignment := vertical_alignment.Center
-                }
+                stack_box_slot{Widget := ResumeBtn, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 8.0}},
+                stack_box_slot{Widget := UtilityRow, HorizontalAlignment := horizontal_alignment.Fill}
             }
         }
 
@@ -711,54 +930,14 @@ player_garage_modal<public> := class:
     ):widget =
         L := Lang
         IsArcadeActive := if (IsArchetypeLocked = false) { true } else { false }
-        ArcadeStatus := if (IsArcadeActive?) { Tr(L, "  ·  ● ACTIVO", "  ·  ● ACTIVE") } else { "" }
-        ArcadeBtnLabel := if (IsArcadeActive?) { Tr(L, "ACTIVO", "ACTIVE") } else { Tr(L, "JUGAR", "PLAY") }
-        ArcadeBtn := MakeQuietButton(ArcadeBtnLabel, 5, 0, 0)
-
-        ArcadeTextCol := stack_box{
-            Orientation := orientation.Vertical,
-            Slots := array{
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg(Tr(L, "ARCADE MIX  ·  CAMPEONATO ALPINO (NV 1–8){ArcadeStatus}", "ARCADE MIX  ·  ALPINE CHAMPIONSHIP (LV 1–8){ArcadeStatus}")),
-                        DefaultTextColor := MakeColorFromSRGB(1.0, 0.88, 0.28),
-                        DefaultTextSize := 14.5,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left
-                },
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg(Tr(L, "Progresión oficial por los 8 estilos · Pack activo: {ActivePackLabel}", "Official progression across all 8 styles · Active pack: {ActivePackLabel}")),
-                        DefaultTextColor := MakeColorFromSRGB(0.76, 0.88, 0.98),
-                        DefaultTextSize := 12.0,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left,
-                    Padding := margin{Top := 2.0}
-                }
-            }
-        }
-        ArcadeInner := stack_box{
-            Orientation := orientation.Horizontal,
-            Slots := array{
-                stack_box_slot{
-                    Widget := ArcadeTextCol,
-                    HorizontalAlignment := horizontal_alignment.Fill,
-                    VerticalAlignment := vertical_alignment.Center,
-                    Distribution := option{1.0},
-                    Padding := margin{Right := 16.0}
-                },
-                stack_box_slot{
-                    Widget := ArcadeBtn,
-                    HorizontalAlignment := horizontal_alignment.Right,
-                    VerticalAlignment := vertical_alignment.Center
-                }
-            }
-        }
+        ArcadeBtnLabel := if (IsArcadeActive?) { Tr(L, "● ARCADE MIX  ·  ACTIVO", "● ARCADE MIX  ·  ACTIVE") } else { Tr(L, "ARCADE MIX  ·  JUGAR", "ARCADE MIX  ·  PLAY") }
+        ArcadeBtn := MakeQuietButton(ArcadeBtnLabel, 5, 0, 0, 1, 0.5)
+        ArcadeDesc := Tr(L,
+            "Campeonato alpino (Nv 1–9) · Progresión oficial por los 9 estilos · Pack activo: {ActivePackLabel}",
+            "Alpine championship (Lv 1–9) · Official progression across all 9 styles · Active pack: {ActivePackLabel}")
         ArcadeBg := if (IsArcadeActive?) { MakeColorFromSRGB(0.09, 0.19, 0.32) } else { MakeColorFromSRGB(0.07, 0.13, 0.23) }
         ArcadeBorder := if (IsArcadeActive?) { MakeColorFromSRGB(0.95, 0.78, 0.20) } else { MakeColorFromSRGB(0.18, 0.32, 0.48) }
-        ArcadeCard := WrapAccentCard(ArcadeInner, ArcadeBg, ArcadeBorder, MakeColorFromSRGB(1.0, 0.82, 0.18), 14.0, 10.0)
+        ArcadeCard := MakeActionCard(ArcadeBtn, ArcadeDesc, "", ArcadeBg, ArcadeBorder, MakeColorFromSRGB(1.0, 0.82, 0.18))
 
         # Clean section header + subtle shortcut to change Cups or shuffle layouts
         PickLabel := text_block{
@@ -767,19 +946,13 @@ player_garage_modal<public> := class:
             DefaultTextSize := 11.5,
             DefaultJustification := text_justification.Left
         }
-        ShuffleBtn := MakeQuietButton(Tr(L, "NUEVO TRAZADO", "NEW LAYOUT"), 12, 0, 0)
-        CupsLinkBtn := MakeQuietButton(Tr(L, "CAMBIAR COPA", "CHANGE CUP"), 0, 4, ViewingLevel)
+        ShuffleBtn := MakeQuietButton(Tr(L, "NUEVO TRAZADO", "NEW LAYOUT"), 12, 0, 0, 2, 0.75)
+        CupsLinkBtn := MakeQuietButton(Tr(L, "CAMBIAR COPA", "CHANGE CUP"), 0, 4, ViewingLevel, 2, 0.25)
         PickHeaderBar := stack_box{
-            Orientation := orientation.Horizontal,
+            Orientation := orientation.Vertical,
             Slots := array{
-                stack_box_slot{
-                    Widget := PickLabel,
-                    HorizontalAlignment := horizontal_alignment.Left,
-                    VerticalAlignment := vertical_alignment.Center,
-                    Distribution := option{1.0}
-                },
-                stack_box_slot{Widget := CupsLinkBtn, VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 8.0}},
-                stack_box_slot{Widget := ShuffleBtn, VerticalAlignment := vertical_alignment.Center}
+                stack_box_slot{Widget := MakeHalfRow(CupsLinkBtn, ShuffleBtn), HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 8.0}},
+                stack_box_slot{Widget := PickLabel, HorizontalAlignment := horizontal_alignment.Left}
             }
         }
 
@@ -787,6 +960,8 @@ player_garage_modal<public> := class:
         RowB := BuildArchetypeRowPair(2, 3, IsArchetypeLocked, ActiveArchetypeIdx)
         RowC := BuildArchetypeRowPair(4, 5, IsArchetypeLocked, ActiveArchetypeIdx)
         RowD := BuildArchetypeRowPair(6, 7, IsArchetypeLocked, ActiveArchetypeIdx)
+        # The ninth mode takes the whole last row.
+        RowE := BuildArchetypeCard(8, IsArchetypeLocked, ActiveArchetypeIdx)
 
         stack_box{
             Orientation := orientation.Vertical,
@@ -796,7 +971,8 @@ player_garage_modal<public> := class:
                 stack_box_slot{Widget := RowA, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 8.0}},
                 stack_box_slot{Widget := RowB, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 8.0}},
                 stack_box_slot{Widget := RowC, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 8.0}},
-                stack_box_slot{Widget := RowD, HorizontalAlignment := horizontal_alignment.Fill}
+                stack_box_slot{Widget := RowD, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 8.0}},
+                stack_box_slot{Widget := RowE, HorizontalAlignment := horizontal_alignment.Fill}
             }
         }
 
@@ -836,9 +1012,9 @@ player_garage_modal<public> := class:
         IsActive := if (IsArchetypeLocked? and ActiveArchetypeIdx = ArchIdx) { true } else { false }
         NameStr := TranslateArchetypeName(Lang, GetArchetypeCatalogName(ArchIdx))
         TagStr := TranslateArchetypeTag(Lang, GetArchetypeCatalogTag(ArchIdx))
-        ActiveBadge := if (IsActive?) { Tr(Lang, "  ·  ● ACTIVO", "  ·  ● ACTIVE") } else { "" }
-        BtnLabel := if (IsActive?) { "OK" } else { Tr(Lang, "IR", "GO") }
-        PickBtn := MakeQuietButton(BtnLabel, 6, ArchIdx, 0)
+        BtnLabel := if (IsActive?) { "● {NameStr}" } else { NameStr }
+        NavX := if (ArchIdx = 8) { 0.5 } else { GridX(ArchIdx) }
+        PickBtn := MakeQuietButton(BtnLabel, 6, ArchIdx, 0, 3 + GridRow(ArchIdx), NavX)
 
         AccentCol := GetGalleryCardColor(ArchIdx + 1)
         BgCol := if (IsActive?):
@@ -849,54 +1025,7 @@ player_garage_modal<public> := class:
             MakeColorFromSRGB(0.95, 0.78, 0.20)
         else:
             MakeColorFromSRGB(0.14, 0.24, 0.38)
-        TitleCol := if (IsActive?):
-            MakeColorFromSRGB(1.0, 0.88, 0.28)
-        else:
-            MakeColorFromSRGB(0.95, 0.98, 1.0)
-
-        TextCol := stack_box{
-            Orientation := orientation.Vertical,
-            Slots := array{
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg("{NameStr}{ActiveBadge}"),
-                        DefaultTextColor := TitleCol,
-                        DefaultTextSize := 13.5,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left
-                },
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg(TagStr),
-                        DefaultTextColor := MakeColorFromSRGB(0.68, 0.80, 0.92),
-                        DefaultTextSize := 11.0,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left,
-                    Padding := margin{Top := 2.0}
-                }
-            }
-        }
-
-        RowInner := stack_box{
-            Orientation := orientation.Horizontal,
-            Slots := array{
-                stack_box_slot{
-                    Widget := TextCol,
-                    HorizontalAlignment := horizontal_alignment.Fill,
-                    VerticalAlignment := vertical_alignment.Center,
-                    Distribution := option{1.0},
-                    Padding := margin{Right := 10.0}
-                },
-                stack_box_slot{
-                    Widget := PickBtn,
-                    HorizontalAlignment := horizontal_alignment.Right,
-                    VerticalAlignment := vertical_alignment.Center
-                }
-            }
-        }
-        WrapAccentCard(RowInner, BgCol, BorderCol, AccentCol, 12.0, 8.0)
+        MakeActionCard(PickBtn, TagStr, "", BgCol, BorderCol, AccentCol)
 
     # --- TAB 4: DEDICATED CUPS & TRACK PACKS + FREESTYLE NEW LAYOUTS ---
     BuildTrackPacksTab<private>(
@@ -908,8 +1037,8 @@ player_garage_modal<public> := class:
         L := Lang
         Intro := text_block{
             DefaultText := GarageMsg(Tr(L,
-                "CADA COPA TRANSFORMA LOS CIRCUITOS DE LOS 8 MODOS AL INSTANTE (SE GUARDA PARA TUS PRÓXIMAS ETAPAS)",
-                "EACH CUP TRANSFORMS THE TRACKS ACROSS ALL 8 MODES INSTANTLY (SAVED FOR FUTURE STAGES)")),
+                "CADA COPA TRANSFORMA LOS CIRCUITOS DE LOS 9 MODOS AL INSTANTE (SE GUARDA PARA TUS PRÓXIMAS ETAPAS)",
+                "EACH CUP TRANSFORMS THE TRACKS ACROSS ALL 9 MODES INSTANTLY (SAVED FOR FUTURE STAGES)")),
             DefaultTextColor := MakeColorFromSRGB(0.62, 0.82, 0.96),
             DefaultTextSize := 11.5,
             DefaultJustification := text_justification.Left
@@ -931,9 +1060,9 @@ player_garage_modal<public> := class:
             StatusTag := if (IsSelected?):
                 Tr(L, "● ACTIVA", "● ACTIVE")
             else if (IsUnlocked?):
-                Tr(L, "✓ DESBLOQUEADA", "✓ UNLOCKED")
+                Tr(L, "DESBLOQUEADA", "UNLOCKED")
             else:
-                Tr(L, "🔒 BLOQUEADA  ·  {PackCost} MON", "🔒 LOCKED  ·  {PackCost} COINS")
+                Tr(L, "BLOQUEADA  ·  {PackCost} MON", "LOCKED  ·  {PackCost} COINS")
 
             BtnLabel := if (IsSelected?):
                 Tr(L, "ACTIVA", "ACTIVE")
@@ -944,15 +1073,8 @@ player_garage_modal<public> := class:
             else:
                 Tr(L, "FALTAN {Missing}", "NEED {Missing}")
 
-            ActBtn := MakeQuietButton(BtnLabel, 11, PIdx, 0)
+            ActBtn := MakeQuietButton("{PackName}  ·  {BtnLabel}", 11, PIdx, 0, 1 + PIdx, 0.5)
             AccentCol := GetTrackPackAccentColor(PIdx)
-
-            TitleCol := if (IsSelected?):
-                MakeColorFromSRGB(1.0, 0.88, 0.28)
-            else if (IsUnlocked?):
-                MakeColorFromSRGB(0.96, 0.99, 1.0)
-            else:
-                MakeColorFromSRGB(0.74, 0.84, 0.94)
 
             BgCol := if (IsSelected?):
                 MakeColorFromSRGB(0.10, 0.21, 0.34)
@@ -966,62 +1088,8 @@ player_garage_modal<public> := class:
             else:
                 MakeColorFromSRGB(0.14, 0.24, 0.38)
 
-            var TextSlots:[]stack_box_slot = array{
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg("{PackName}  ·  {StatusTag}"),
-                        DefaultTextColor := TitleCol,
-                        DefaultTextSize := 14.0,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left
-                },
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg(PackDesc),
-                        DefaultTextColor := MakeColorFromSRGB(0.68, 0.80, 0.92),
-                        DefaultTextSize := 11.5,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left,
-                    Padding := margin{Top := 2.0}
-                }
-            }
-            if (IsUnlocked = false):
-                set TextSlots += array{
-                    stack_box_slot{
-                        Widget := text_block{
-                            DefaultText := GarageMsg(GetTrackPackUnlockHint(L, PIdx, Profile.TotalStagesCleared)),
-                            DefaultTextColor := MakeColorFromSRGB(1.0, 0.84, 0.32),
-                            DefaultTextSize := 11.0,
-                            DefaultJustification := text_justification.Left
-                        },
-                        HorizontalAlignment := horizontal_alignment.Left,
-                        Padding := margin{Top := 2.0}
-                    }
-                }
-            TextCol := stack_box{
-                Orientation := orientation.Vertical,
-                Slots := TextSlots
-            }
-            Inner := stack_box{
-                Orientation := orientation.Horizontal,
-                Slots := array{
-                    stack_box_slot{
-                        Widget := TextCol,
-                        HorizontalAlignment := horizontal_alignment.Fill,
-                        VerticalAlignment := vertical_alignment.Center,
-                        Distribution := option{1.0},
-                        Padding := margin{Right := 14.0}
-                    },
-                    stack_box_slot{
-                        Widget := ActBtn,
-                        HorizontalAlignment := horizontal_alignment.Right,
-                        VerticalAlignment := vertical_alignment.Center
-                    }
-                }
-            }
-            Card := WrapAccentCard(Inner, BgCol, BorderCol, AccentCol, 14.0, 9.0)
+            UnlockHint := if (IsUnlocked?) { "" } else { GetTrackPackUnlockHint(L, PIdx, Profile.TotalStagesCleared) }
+            Card := MakeActionCard(ActBtn, "{StatusTag}  ·  {PackDesc}", UnlockHint, BgCol, BorderCol, AccentCol)
             set PackRows += array{stack_box_slot{Widget := Card, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 8.0}}}
 
         ShuffleTitle := if (IsShuffleMode?):
@@ -1031,56 +1099,15 @@ player_garage_modal<public> := class:
         ShuffleDesc := Tr(L,
             "Genera escenarios nuevos al instante con curvas y obstáculos distintos cada vez que pulses",
             "Generates fresh track layouts on the spot with new curves and obstacles every time you click")
-        ShuffleBtn := MakeQuietButton(Tr(L, "NUEVO TRAZADO", "NEW LAYOUT"), 12, 0, 0)
-        ShuffleTextCol := stack_box{
-            Orientation := orientation.Vertical,
-            Slots := array{
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg(ShuffleTitle),
-                        DefaultTextColor := MakeColorFromSRGB(1.0, 0.88, 0.28),
-                        DefaultTextSize := 14.0,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left
-                },
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg(ShuffleDesc),
-                        DefaultTextColor := MakeColorFromSRGB(0.80, 0.90, 0.98),
-                        DefaultTextSize := 11.5,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left,
-                    Padding := margin{Top := 2.0}
-                }
-            }
-        }
-        ShuffleInner := stack_box{
-            Orientation := orientation.Horizontal,
-            Slots := array{
-                stack_box_slot{
-                    Widget := ShuffleTextCol,
-                    HorizontalAlignment := horizontal_alignment.Fill,
-                    VerticalAlignment := vertical_alignment.Center,
-                    Distribution := option{1.0},
-                    Padding := margin{Right := 14.0}
-                },
-                stack_box_slot{
-                    Widget := ShuffleBtn,
-                    HorizontalAlignment := horizontal_alignment.Right,
-                    VerticalAlignment := vertical_alignment.Center
-                }
-            }
-        }
+        ShuffleBtn := MakeQuietButton(Tr(L, "NUEVO TRAZADO", "NEW LAYOUT"), 12, 0, 0, 1 + TrackPackCount, 0.5)
         ShuffleBorder := if (IsShuffleMode?) { MakeColorFromSRGB(0.98, 0.82, 0.18) } else { MakeColorFromSRGB(0.56, 0.44, 0.14) }
-        ShuffleCard := WrapAccentCard(
-            ShuffleInner,
+        ShuffleCard := MakeActionCard(
+            ShuffleBtn,
+            ShuffleTitle,
+            ShuffleDesc,
             MakeColorFromSRGB(0.12, 0.10, 0.04),
             ShuffleBorder,
-            MakeColorFromSRGB(1.0, 0.82, 0.18),
-            14.0,
-            10.0
+            MakeColorFromSRGB(1.0, 0.82, 0.18)
         )
         set PackRows += array{stack_box_slot{Widget := ShuffleCard, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Top := 2.0}}}
 
@@ -1094,7 +1121,7 @@ player_garage_modal<public> := class:
         L := Lang
         Row0 := BuildUpgradeRow(
             Tr(L, "MOTOR (VELOCIDAD)", "ENGINE (SPEED)"),
-            Tr(L, "Velocidad punta en pista (+5% / +10% / +15%)", "Top speed on track (+5% / +10% / +15%)"),
+            Tr(L, "Sube la velocidad máxima del turbo (+2 / +4 / +6 km/h)", "Raises the turbo top speed (+2 / +4 / +6 km/h)"),
             Profile.SpeedLevel,
             GetUpgradeCost(0, Profile.SpeedLevel),
             Profile.Coins,
@@ -1128,50 +1155,14 @@ player_garage_modal<public> := class:
         # Two symmetric Bike Fleet cards side by side (50% / 50%)
         IsDirtActive := if (Profile.SelectedBikeKind = 0) { true } else { false }
         DirtBtnLabel := if (IsDirtActive?) { Tr(L, "ACTIVA", "ACTIVE") } else { Tr(L, "USAR", "USE") }
-        DirtBtn := MakeQuietButton(DirtBtnLabel, 2, 0, 0)
-        DirtTitle := if (IsDirtActive?) { Tr(L, "DIRT BIKE  ·  ● ACTIVA", "DIRT BIKE  ·  ● ACTIVE") } else { "DIRT BIKE" }
-        DirtCard := WrapAccentCard(
-            stack_box{
-                Orientation := orientation.Horizontal,
-                Slots := array{
-                    stack_box_slot{
-                        Widget := stack_box{
-                            Orientation := orientation.Vertical,
-                            Slots := array{
-                                stack_box_slot{
-                                    Widget := text_block{
-                                        DefaultText := GarageMsg(DirtTitle),
-                                        DefaultTextColor := if (IsDirtActive?) { MakeColorFromSRGB(1.0, 0.88, 0.28) } else { MakeColorFromSRGB(0.95, 0.98, 1.0) },
-                                        DefaultTextSize := 13.5,
-                                        DefaultJustification := text_justification.Left
-                                    },
-                                    HorizontalAlignment := horizontal_alignment.Left
-                                },
-                                stack_box_slot{
-                                    Widget := text_block{
-                                        DefaultText := GarageMsg(Tr(L, "Ideal para Off-Road, nieve y Trials 2.5D", "Best for Off-Road, snow and Trials 2.5D")),
-                                        DefaultTextColor := MakeColorFromSRGB(0.68, 0.80, 0.92),
-                                        DefaultTextSize := 11.0,
-                                        DefaultJustification := text_justification.Left
-                                    },
-                                    HorizontalAlignment := horizontal_alignment.Left,
-                                    Padding := margin{Top := 2.0}
-                                }
-                            }
-                        },
-                        HorizontalAlignment := horizontal_alignment.Fill,
-                        VerticalAlignment := vertical_alignment.Center,
-                        Distribution := option{1.0},
-                        Padding := margin{Right := 10.0}
-                    },
-                    stack_box_slot{Widget := DirtBtn, HorizontalAlignment := horizontal_alignment.Right, VerticalAlignment := vertical_alignment.Center}
-                }
-            },
+        DirtBtn := MakeQuietButton("DIRT BIKE  ·  {DirtBtnLabel}", 2, 0, 0, 5, 0.25)
+        DirtCard := MakeActionCard(
+            DirtBtn,
+            Tr(L, "Ideal para Off-Road, nieve y Trials 2.5D", "Best for Off-Road, snow and Trials 2.5D"),
+            "",
             if (IsDirtActive?) { MakeColorFromSRGB(0.10, 0.21, 0.34) } else { MakeColorFromSRGB(0.06, 0.11, 0.20) },
             if (IsDirtActive?) { MakeColorFromSRGB(0.95, 0.78, 0.20) } else { MakeColorFromSRGB(0.14, 0.24, 0.38) },
-            MakeColorFromSRGB(0.88, 0.56, 0.14),
-            12.0,
-            8.0
+            MakeColorFromSRGB(0.88, 0.56, 0.14)
         )
 
         IsSportActive := if (Profile.SportBikeUnlocked? and Profile.SelectedBikeKind = 1) { true } else { false }
@@ -1182,61 +1173,25 @@ player_garage_modal<public> := class:
             Tr(L, "FALTAN {SportMissing}", "NEED {SportMissing}")
         else:
             Tr(L, "COMPRAR · {SportBikeUnlockCost}", "UNLOCK · {SportBikeUnlockCost}")
-        SportBtn := MakeQuietButton(SportBtnLabel, 2, 1, 0)
-        SportTitle := if (IsSportActive?):
-            Tr(L, "SPORT BIKE  ·  ● ACTIVA", "SPORT BIKE  ·  ● ACTIVE")
-        else if (Profile.SportBikeUnlocked?):
-            "SPORT BIKE"
+        SportBtn := MakeQuietButton("SPORT BIKE  ·  {SportBtnLabel}", 2, 1, 0, 5, 0.75)
+        SportPrice := if (Profile.SportBikeUnlocked?):
+            ""
         else:
-            Tr(L, "SPORT BIKE  ·  {SportBikeUnlockCost} MON", "SPORT BIKE  ·  {SportBikeUnlockCost} COINS")
+            Tr(L, "{SportBikeUnlockCost} MON  ·  ", "{SportBikeUnlockCost} COINS  ·  ")
         SportBorder := if (IsSportActive?):
             MakeColorFromSRGB(0.95, 0.78, 0.20)
         else if (Profile.SportBikeUnlocked = false and Profile.Coins >= SportBikeUnlockCost):
             MakeColorFromSRGB(0.24, 0.76, 0.96)
         else:
             MakeColorFromSRGB(0.14, 0.24, 0.38)
-        SportCard := WrapAccentCard(
-            stack_box{
-                Orientation := orientation.Horizontal,
-                Slots := array{
-                    stack_box_slot{
-                        Widget := stack_box{
-                            Orientation := orientation.Vertical,
-                            Slots := array{
-                                stack_box_slot{
-                                    Widget := text_block{
-                                        DefaultText := GarageMsg(SportTitle),
-                                        DefaultTextColor := if (IsSportActive?) { MakeColorFromSRGB(1.0, 0.88, 0.28) } else { MakeColorFromSRGB(0.95, 0.98, 1.0) },
-                                        DefaultTextSize := 13.5,
-                                        DefaultJustification := text_justification.Left
-                                    },
-                                    HorizontalAlignment := horizontal_alignment.Left
-                                },
-                                stack_box_slot{
-                                    Widget := text_block{
-                                        DefaultText := GarageMsg(Tr(L, "Velocidad extrema en Asfalto y Grand Prix", "Extreme speed on Asphalt and Grand Prix")),
-                                        DefaultTextColor := MakeColorFromSRGB(0.68, 0.80, 0.92),
-                                        DefaultTextSize := 11.0,
-                                        DefaultJustification := text_justification.Left
-                                    },
-                                    HorizontalAlignment := horizontal_alignment.Left,
-                                    Padding := margin{Top := 2.0}
-                                }
-                            }
-                        },
-                        HorizontalAlignment := horizontal_alignment.Fill,
-                        VerticalAlignment := vertical_alignment.Center,
-                        Distribution := option{1.0},
-                        Padding := margin{Right := 10.0}
-                    },
-                    stack_box_slot{Widget := SportBtn, HorizontalAlignment := horizontal_alignment.Right, VerticalAlignment := vertical_alignment.Center}
-                }
-            },
+        SportDesc := Tr(L, "Velocidad extrema en Asfalto y Grand Prix", "Extreme speed on Asphalt and Grand Prix")
+        SportCard := MakeActionCard(
+            SportBtn,
+            "{SportPrice}{SportDesc}",
+            "",
             if (IsSportActive?) { MakeColorFromSRGB(0.10, 0.21, 0.34) } else { MakeColorFromSRGB(0.06, 0.11, 0.20) },
             SportBorder,
-            MakeColorFromSRGB(0.92, 0.22, 0.28),
-            12.0,
-            8.0
+            MakeColorFromSRGB(0.92, 0.22, 0.28)
         )
 
         FleetRow := stack_box{
@@ -1322,7 +1277,7 @@ player_garage_modal<public> := class:
             Tr(L, "FALTAN {Missing}", "NEED {Missing}")
         else:
             Tr(L, "MEJORAR · {Cost}", "UPGRADE · {Cost}")
-        ActBtn := MakeQuietButton(BtnLabel, 1, StatKind, 0)
+        ActBtn := MakeQuietButton("{Title}  ·  {BtnLabel}", 1, StatKind, 0, 1 + StatKind, 0.5)
         if (StatKind = NextFocusUpgradeIdx):
             set PendingFocusWidget = option{ActBtn}
         Pips := if (CurLv >= 3) { "●●●" } else if (CurLv = 2) { "●●○" } else if (CurLv = 1) { "●○○" } else { "○○○" }
@@ -1339,53 +1294,7 @@ player_garage_modal<public> := class:
             MakeColorFromSRGB(0.20, 0.50, 0.72)
         else:
             MakeColorFromSRGB(0.14, 0.24, 0.38)
-        TitleCol := if (IsMax?):
-            MakeColorFromSRGB(0.56, 0.96, 0.74)
-        else:
-            MakeColorFromSRGB(0.96, 0.99, 1.0)
-
-        TextCol := stack_box{
-            Orientation := orientation.Vertical,
-            Slots := array{
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg("{Title}   {Pips}  ({CurLv}/3)"),
-                        DefaultTextColor := TitleCol,
-                        DefaultTextSize := 14.0,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left
-                },
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg(Desc),
-                        DefaultTextColor := MakeColorFromSRGB(0.68, 0.80, 0.92),
-                        DefaultTextSize := 11.5,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left,
-                    Padding := margin{Top := 2.0}
-                }
-            }
-        }
-        Inner := stack_box{
-            Orientation := orientation.Horizontal,
-            Slots := array{
-                stack_box_slot{
-                    Widget := TextCol,
-                    HorizontalAlignment := horizontal_alignment.Fill,
-                    VerticalAlignment := vertical_alignment.Center,
-                    Distribution := option{1.0},
-                    Padding := margin{Right := 14.0}
-                },
-                stack_box_slot{
-                    Widget := ActBtn,
-                    HorizontalAlignment := horizontal_alignment.Right,
-                    VerticalAlignment := vertical_alignment.Center
-                }
-            }
-        }
-        WrapAccentCard(Inner, MakeColorFromSRGB(0.06, 0.11, 0.20), BorderCol, AccentCol, 14.0, 8.0)
+        MakeActionCard(ActBtn, "{Pips}  ({CurLv}/3)  ·  {Desc}", "", MakeColorFromSRGB(0.06, 0.11, 0.20), BorderCol, AccentCol)
 
     # --- TAB 1: CURATED 6-RIDER ALPINE ROSTER (SYMMETRIC 2x3 GRID) ---
     BuildRidersTab<private>(Profile:alpine_player_profile):widget =
@@ -1408,32 +1317,14 @@ player_garage_modal<public> := class:
         else:
             Tr(L, "APARIENCIA: TU SKIN PERSONAL DE FORTNITE (manteniendo el bonus del piloto)", "APPEARANCE: YOUR OWN FORTNITE SKIN (rider bonus kept)")
         UniformBtnLabel := if (Profile.UseTeamUniform?) { Tr(L, "USAR MI SKIN", "USE MY SKIN") } else { Tr(L, "USAR DISFRAZ", "USE DISGUISE") }
-        UniformBtn := MakeQuietButton(UniformBtnLabel, 4, 0, 0)
-        UniformInner := stack_box{
-            Orientation := orientation.Horizontal,
-            Slots := array{
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg(UniformStatus),
-                        DefaultTextColor := MakeColorFromSRGB(0.76, 0.90, 1.0),
-                        DefaultTextSize := 12.0,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left,
-                    VerticalAlignment := vertical_alignment.Center,
-                    Distribution := option{1.0},
-                    Padding := margin{Right := 12.0}
-                },
-                stack_box_slot{Widget := UniformBtn, HorizontalAlignment := horizontal_alignment.Right, VerticalAlignment := vertical_alignment.Center}
-            }
-        }
-        UniformCard := WrapAccentCard(
-            UniformInner,
+        UniformBtn := MakeQuietButton(UniformBtnLabel, 4, 0, 0, 4, 0.5)
+        UniformCard := MakeActionCard(
+            UniformBtn,
+            UniformStatus,
+            "",
             MakeColorFromSRGB(0.07, 0.13, 0.22),
             MakeColorFromSRGB(0.18, 0.34, 0.50),
-            MakeColorFromSRGB(0.28, 0.82, 0.98),
-            14.0,
-            9.0
+            MakeColorFromSRGB(0.28, 0.82, 0.98)
         )
 
         stack_box{
@@ -1473,57 +1364,14 @@ player_garage_modal<public> := class:
         RName := GetRiderName(Idx)
         RSpec := if (Lang = 1) { GetRiderSpecialtyEn(Idx) } else { GetRiderSpecialty(Idx) }
         IsSelected := if (Profile.SelectedRiderIdx = Idx) { true } else { false }
-        ActiveTag := if (IsSelected?) { Tr(Lang, "  ·  ● ACTIVO", "  ·  ● ACTIVE") } else { "" }
-        BtnLabel := if (IsSelected?) { "OK" } else { Tr(Lang, "USAR", "USE") }
-        RowBtn := MakeQuietButton(BtnLabel, 3, Idx, 0)
+        BtnLabel := if (IsSelected?) { "● {RName}" } else { RName }
+        RowBtn := MakeQuietButton(BtnLabel, 3, Idx, 0, 1 + GridRow(Idx), GridX(Idx))
 
         AccentCol := GetRiderAccentColor(Idx)
-        NameColor := if (IsSelected?) { MakeColorFromSRGB(1.0, 0.88, 0.28) } else { MakeColorFromSRGB(0.95, 0.98, 1.0) }
         BgCol := if (IsSelected?) { MakeColorFromSRGB(0.10, 0.21, 0.34) } else { MakeColorFromSRGB(0.06, 0.11, 0.20) }
         BorderCol := if (IsSelected?) { MakeColorFromSRGB(0.95, 0.78, 0.20) } else { MakeColorFromSRGB(0.14, 0.24, 0.38) }
 
-        TextCol := stack_box{
-            Orientation := orientation.Vertical,
-            Slots := array{
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg("{RName}{ActiveTag}"),
-                        DefaultTextColor := NameColor,
-                        DefaultTextSize := 14.0,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left
-                },
-                stack_box_slot{
-                    Widget := text_block{
-                        DefaultText := GarageMsg(RSpec),
-                        DefaultTextColor := MakeColorFromSRGB(0.68, 0.82, 0.94),
-                        DefaultTextSize := 11.5,
-                        DefaultJustification := text_justification.Left
-                    },
-                    HorizontalAlignment := horizontal_alignment.Left,
-                    Padding := margin{Top := 2.0}
-                }
-            }
-        }
-        Inner := stack_box{
-            Orientation := orientation.Horizontal,
-            Slots := array{
-                stack_box_slot{
-                    Widget := TextCol,
-                    HorizontalAlignment := horizontal_alignment.Fill,
-                    VerticalAlignment := vertical_alignment.Center,
-                    Distribution := option{1.0},
-                    Padding := margin{Right := 10.0}
-                },
-                stack_box_slot{
-                    Widget := RowBtn,
-                    HorizontalAlignment := horizontal_alignment.Right,
-                    VerticalAlignment := vertical_alignment.Center
-                }
-            }
-        }
-        WrapAccentCard(Inner, BgCol, BorderCol, AccentCol, 12.0, 10.0)
+        MakeActionCard(RowBtn, RSpec, "", BgCol, BorderCol, AccentCol)
 
     # --- TAB 2: DUAL PER-LEVEL LEADERBOARDS + PERSONAL BESTS & MEDALS SUMMARY ---
     BuildPersonalRecordsSummary<private>(Profile:alpine_player_profile):widget =
@@ -1533,7 +1381,8 @@ player_garage_modal<public> := class:
         var GoldCnt:int = 0
         var SilvCnt:int = 0
         var BrzCnt:int = 0
-        for (Rec : Profile.LevelRecords):
+        HighestLv := FindHighestRecordedLevel(Profile, RecordKeyBase)
+        for (Rec : Profile.LevelRecords, Rec.Level >= MinRecordKey):
             if (Rec.BestMedalTier >= 4):
                 set PlatCnt += 1
             else if (Rec.BestMedalTier = 3):
@@ -1557,16 +1406,26 @@ player_garage_modal<public> := class:
                 },
                 HorizontalAlignment := horizontal_alignment.Left,
                 Padding := margin{Bottom := 6.0}
+            },
+            stack_box_slot{
+                Widget := text_block{
+                    DefaultText := GarageMsg(Tr(L, "MARCAS DE:  {RecordScopeLabel}", "RECORDS OF:  {RecordScopeLabel}")),
+                    DefaultTextColor := MakeColorFromSRGB(0.42, 0.84, 1.0),
+                    DefaultTextSize := 13.0,
+                    DefaultJustification := text_justification.Left
+                },
+                HorizontalAlignment := horizontal_alignment.Left,
+                Padding := margin{Bottom := 4.0}
             }
         }
 
-        if (Profile.LevelRecords.Length = 0):
+        if (HighestLv = 0):
             set SummarySlots += array{
                 stack_box_slot{
                     Widget := text_block{
                         DefaultText := GarageMsg(Tr(L,
-                            "Aún no tienes marcas guardadas. ¡Completa cualquier etapa para registrar tu mejor tiempo y medalla permanentemente!",
-                            "No saved records yet. Clear any stage to permanently record your best time and medal!")),
+                            "Aún no tienes marcas en este modo y copa. ¡Completa una etapa para guardar tu mejor tiempo y medalla!",
+                            "No records in this mode and cup yet. Clear a stage to save your best time and medal!")),
                         DefaultTextColor := MakeColorFromSRGB(0.76, 0.88, 0.98),
                         DefaultTextSize := 14.0,
                         DefaultJustification := text_justification.Left
@@ -1579,7 +1438,7 @@ player_garage_modal<public> := class:
             var ItemsInLine:int = 0
             var LineCount:int = 0
             for (LvNum := 1..20):
-                if (Rec := FindLevelRecord(Profile, LvNum)?):
+                if (Rec := FindLevelRecord(Profile, RecordKeyBase + LvNum)?):
                     EntryTxt := "{Lv} {LvNum}: {FormatRaceTime(Rec.BestTimeSec)} [{GetMedalTag(Rec.BestMedalTier)}]"
                     set CurLine = if (ItemsInLine = 0) { EntryTxt } else { "{CurLine}   ·   {EntryTxt}" }
                     set ItemsInLine += 1
@@ -1632,12 +1491,16 @@ player_garage_modal<public> := class:
         PrevLv := if (BoardLevel > 1) { BoardLevel - 1 } else { 1 }
         NextLv := BoardLevel + 1
         Lv := Tr(Lang, "NV", "LV")
-        PrevBtn := MakeQuietButton("< {Lv} {PrevLv}", 0, 2, PrevLv)
-        NextBtn := MakeQuietButton("{Lv} {NextLv} >", 0, 2, NextLv)
+        PrevBtn := MakeQuietButton("< {Lv} {PrevLv}", 0, 2, PrevLv, 1, 0.25)
+        NextBtn := MakeQuietButton("{Lv} {NextLv} >", 0, 2, NextLv, 1, 0.75)
+        if (FocusKind = 20):
+            set PendingFocusWidget = option{NextBtn}
+        else if (FocusKind = 21):
+            set PendingFocusWidget = option{PrevBtn}
 
         SummaryCard := BuildPersonalRecordsSummary(Profile)
 
-        PersonalNote := if (Rec := FindLevelRecord(Profile, BoardLevel)?):
+        PersonalNote := if (Rec := FindLevelRecord(Profile, RecordKeyBase + BoardLevel)?):
             Tr(Lang,
                 "TU MARCA NV {BoardLevel}:  {FormatRaceTime(Rec.BestTimeSec)}  ·  ★ {GetMedalNameLoc(Lang, Rec.BestMedalTier)}  ·  {Rec.BestStuntScore} PTS",
                 "YOUR BEST LV {BoardLevel}:  {FormatRaceTime(Rec.BestTimeSec)}  ·  ★ {GetMedalNameLoc(Lang, Rec.BestMedalTier)}  ·  {Rec.BestStuntScore} PTS")
@@ -1646,10 +1509,9 @@ player_garage_modal<public> := class:
 
         HeaderBar := WrapAccentCard(
             stack_box{
-                Orientation := orientation.Horizontal,
+                Orientation := orientation.Vertical,
                 Slots := array{
-                    stack_box_slot{Widget := PrevBtn, VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 8.0}},
-                    stack_box_slot{Widget := NextBtn, VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 16.0}},
+                    stack_box_slot{Widget := MakeHalfRow(PrevBtn, NextBtn), HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 6.0}},
                     stack_box_slot{
                         Widget := text_block{
                             DefaultText := GarageMsg(PersonalNote),
@@ -1657,9 +1519,7 @@ player_garage_modal<public> := class:
                             DefaultTextSize := 14.5,
                             DefaultJustification := text_justification.Left
                         },
-                        HorizontalAlignment := horizontal_alignment.Left,
-                        VerticalAlignment := vertical_alignment.Center,
-                        Distribution := option{1.0}
+                        HorizontalAlignment := horizontal_alignment.Left
                     }
                 }
             },

@@ -12,6 +12,14 @@ using { /Verse.org/Colors }
 using { /Verse.org/Simulation }
 using { /davidbuenov@fortnite.com/UEFNBootcampVerseProject/Dia4 }
 
+GetHudModeName<public>(Lang:int, HudMode:int)<computes>:string =
+    if (HudMode = 0):
+        Tr(Lang, "MÍNIMO", "MINIMAL")
+    else if (HudMode = 1):
+        "NORMAL"
+    else:
+        Tr(Lang, "COMPLETO", "FULL")
+
 # Converts any runtime string to a Verse UI message.
 HudTextMsg<localizes>(Text:string):message = "{Text}"
 
@@ -21,6 +29,64 @@ TranslateCalloutText<public>(Text:string)<computes>:string =
     Pairs:[]tuple(string, string) = array{
         ("TRONCOS LONGITUDINALES", "LENGTHWISE LOGS"),
         ("¡SIN BARANDILLAS! Equilibrio fino sobre los troncos", "NO RAILS! Fine balance on the logs"),
+        ("ASCENSOR", "LIFT"),
+        ("Sube, frena encima y sal cuando llegue arriba", "Ride on, brake on top and leave when it is up"),
+        ("DOBLE BALANCÍN", "DOUBLE SEESAW"),
+        ("Baja el primero con impulso y salta al segundo", "Ride down the first with speed and hop to the second"),
+        ("ISLAS QUE SUBEN Y BAJAN", "RISING AND SINKING ISLANDS"),
+        ("Salta cuando la siguiente isla esté baja", "Jump when the next island is low"),
+        ("BALANCÍN AL ASCENSOR", "SEESAW TO LIFT"),
+        ("Espera arriba y baja cuando el ascensor esté abajo", "Wait on top and go when the lift is down"),
+        ("TRONCOS LOCOS", "CRAZY LOGS"),
+        ("Pasa cada tronco cuando esté hundido", "Cross each log while it is sunk"),
+        ("PLATAFORMAS QUE SE CRUZAN", "MEETING PLATFORMS"),
+        ("Cruza cuando se junten en el centro", "Cross when they meet in the middle"),
+        ("TORRE DE ASCENSORES", "LIFT TOWER"),
+        ("Cambia de ascensor cuando se junten", "Change lifts when they meet"),
+        ("CASCADA DE BALANCINES", "SEESAW CASCADE"),
+        ("Mantén el ritmo y no frenes entre balancines", "Keep the rhythm and do not brake between seesaws"),
+        ("DESCENSO GIGANTE", "GIANT DESCENT"),
+        ("¡Déjate caer y salta al final!", "Let it roll and jump at the end!"),
+        ("LA LOCURA", "THE MADNESS"),
+        ("Balancín, dos islas y un tronco: ¡sin parar!", "Seesaw, two islands and a log: don't stop!"),
+        ("ESPIRAL PERALTADA", "BANKED SPIRAL"),
+        ("Vuelta completa a IZQUIERDA · suelta gas y sigue el peralte", "Full turn to the LEFT · ease off and follow the banking"),
+        ("Vuelta completa a DERECHA · suelta gas y sigue el peralte", "Full turn to the RIGHT · ease off and follow the banking"),
+        ("SALTO DE DOS ALTURAS", "TWO-LEVEL JUMP"),
+        ("Con velocidad: arriba y rápido · Sin ella: abajo y seguro", "With speed: high and fast · Without it: low and safe"),
+        ("TÚNEL DE HIELO", "ICE TUNNEL"),
+        ("Curvas entre paredes de nieve · no frenes de golpe", "Curves between snow walls · no sudden braking"),
+        ("PUENTE ROTO", "BROKEN BRIDGE"),
+        ("¡Faltan tablones! Recto y sin soltar gas", "Planks are missing! Straight and full throttle"),
+        ("ZIGZAG ENTRE ROCAS", "ROCK SLALOM"),
+        ("Rocas a un lado y a otro · elige pronto el hueco", "Rocks on both sides · choose your gap early"),
+        ("BALANCÍN GIGANTE", "GIANT SEESAW"),
+        ("Despacio se inclina · a fondo sales volando", "Slow and it tips · flat out and you fly"),
+        ("BAJADA AL BOSQUE", "DOWN TO THE FOREST"),
+        ("Sigue el camino · si te alejas vuelves al checkpoint", "Follow the path · stray too far and you go back to the checkpoint"),
+        ("PUENTE DEL ARROYO", "CREEK BRIDGE"),
+        ("Tablones de madera · no te salgas", "Wooden planks · stay on them"),
+        ("SALTO DEL LEÑADOR", "LUMBERJACK JUMP"),
+        ("Acelera en la rampa y aterriza en el camino", "Speed up on the ramp and land on the path"),
+        ("BADENES DEL BOSQUE", "FOREST ROLLERS"),
+        ("Dos lomas seguidas entre los árboles", "Two hills in a row between the trees"),
+        ("PUENTE DEL MIRADOR", "LOOKOUT BRIDGE"),
+        ("Pasa por encima del bosque sin salirte", "Cross above the forest without falling off"),
+        ("PASARELA DE LAS COPAS", "TREETOP WALKWAY"),
+        ("Arriba, entre los árboles · no te caigas", "High among the trees · do not fall off"),
+        ("COLINAS DEL BOSQUE", "FOREST HILLS"),
+        ("Sube y baja entre los pinos · cuidado con las rocas", "Up and down between the pines · watch out for rocks"),
+        ("SALTO TRAS SALTO", "JUMP AFTER JUMP"),
+        ("Dos seguidos · aterriza recto y sigue a fondo", "Two in a row · land straight and keep going"),
+        ("LA GRAN SUBIDA", "THE LONG CLIMB"),
+        ("ESLALON Y DOBLE ESPIRAL", "SLALOM AND DOUBLE SPIRAL"),
+        ("PUENTES EN EL CIELO", "BRIDGES IN THE SKY"),
+        ("VUELO LARGO", "LONG FLIGHT"),
+        ("DOBLE TRAMPOLÍN", "DOUBLE SKI JUMP"),
+        ("TORRE EN ESPIRAL", "SPIRAL TOWER"),
+        ("Este es el recorrido de este nivel", "This is the route of this level"),
+        ("SALIDA DEL BOSQUE", "OUT OF THE FOREST"),
+        ("¡Recta final hacia la meta dorada!", "Final straight to the golden finish!"),
         ("LOOPING VERTICAL 360°", "360° VERTICAL LOOP"),
         ("¡COGE CARRERILLA + NITRO! Sin velocidad te quedarás a medias", "BUILD SPEED + NITRO! Too slow and you stall halfway"),
         ("VIGA DE ACERO + SALTO", "STEEL BEAM + JUMP"),
@@ -88,7 +154,8 @@ TranslateArchetypeName<public>(Lang:int, Text:string)<computes>:string =
         ("DESCENSO GLACIAR", "GLACIER DESCENT"),
         ("PUERTO DE MONTAÑA", "MOUNTAIN PASS"),
         ("PUENTES DEL ABISMO", "SKY BRIDGES"),
-        ("CAÑÓN DE WHOOPS", "WHOOPS CANYON")
+        ("CAÑÓN DE WHOOPS", "WHOOPS CANYON"),
+        ("BOSQUE ALPINO", "ALPINE FOREST")
     }
     for (Pair : Pairs, Pair(0) = Text):
         return Pair(1)
@@ -106,6 +173,7 @@ TranslateArchetypeTag<public>(Lang:int, Text:string)<computes>:string =
         ("Horquillas peraltadas · subida técnica en asfalto", "Banked hairpins · technical asphalt climb"),
         ("Puentes estrechos de madera sobre el abismo", "Narrow wooden bridges over the void"),
         ("Olas rítmicas (whoops) y encadenado de saltos", "Rhythm whoops and chained jumps"),
+        ("Camino a ras de suelo entre los árboles del valle", "Ground-level path through the valley trees"),
         ("Clásico alpino equilibrado · saltos y curvas", "Balanced alpine classic · jumps and turns")
     }
     for (Pair : Pairs, Pair(0) = Text):
@@ -123,6 +191,7 @@ TranslateSurfaceName<public>(Lang:int, Text:string)<computes>:string =
         ("NIEVE COMPACTA", "PACKED SNOW"),
         ("ASFALTO ALPINO", "ALPINE ASPHALT"),
         ("GRAVA ALTA MONTAÑA", "HIGH ALPINE GRAVEL"),
+        ("CAMINO DE BOSQUE", "FOREST PATH"),
         ("TIERRA ALPINA", "ALPINE DIRT")
     }
     for (Pair : Pairs, Pair(0) = Text):
@@ -228,7 +297,27 @@ player_race_hud := class:
     VictoryStatsText:text_block
     VictoryRecordsText:text_block
     VictoryStandingsText:text_block
+    # Cup summary table: one text block per column, so the rows line up.
+    CupTable:stack_box
+    CupStageCol:text_block
+    CupTimeCol:text_block
+    CupMedalCol:text_block
+    CupPointsCol:text_block
+    CupFaultsCol:text_block
     VictoryCountdownText:text_block
+
+    # Widgets shown, hidden or resized by the HUD mode.
+    TopLeftBorder:color_block
+    TopLeftBg:color_block
+    RankCard:overlay
+    ProfileCard:overlay
+    TopCenterCard:overlay
+    TurboBg:color_block
+
+    # 0 = Minimal, 1 = Normal, 2 = Full.
+    var<private> HudMode:int = 1
+    var<private> IsMultiHud:logic = false
+    var<private> IsBeforeStart:logic = true
 
     var<private> ToastToken:int = 0
     var<private> TutorialToken:int = 0
@@ -243,6 +332,44 @@ player_race_hud := class:
             RootCanvas.SetVisibility(widget_visibility.Visible)
         else:
             RootCanvas.SetVisibility(widget_visibility.Collapsed)
+
+    SetHudMode<public>(NewMode:int):void =
+        set HudMode = NewMode
+        if (IsDisposed?):
+            return
+        if (HudMode = 0):
+            CoDriverCard.SetVisibility(widget_visibility.Hidden)
+            TrickComboCard.SetVisibility(widget_visibility.Hidden)
+            SkiJumpCard.SetVisibility(widget_visibility.Hidden)
+        ApplyHudLayout()
+
+    ShowIf<private>(Target:widget, Visible:logic):void =
+        Target.SetVisibility(if (Visible?) { widget_visibility.Visible } else { widget_visibility.Collapsed })
+
+    # Minimal: time and turbo. Normal: plus faults, progress and position. Full: everything.
+    ApplyHudLayout<private>():void =
+        IsFull := if (HudMode >= 2) { true } else { false }
+        IsNormalUp := if (HudMode >= 1) { true } else { false }
+        ShowIf(StageMetaText, IsFull)
+        ShowIf(ArchetypeSubText, IsFull)
+        ShowIf(PenaltyText, IsNormalUp)
+        ShowIf(ProfileCard, IsFull)
+        ShowIf(TopCenterCard, IsNormalUp)
+        ShowIf(RankCard, if (HudMode >= 2 or (HudMode = 1 and IsMultiHud?)) { true } else { false })
+        ShowIf(CoDriverSubText, IsFull)
+
+        CardW := if (HudMode = 0) { 260.0 } else { 372.0 }
+        CardH := if (HudMode = 0) { 58.0 } else if (HudMode = 1) { 78.0 } else { 112.0 }
+        TopLeftBorder.SetDesiredSize(vector2{X := CardW + 6.0, Y := CardH + 6.0})
+        TopLeftBg.SetDesiredSize(vector2{X := CardW, Y := CardH})
+
+        # Normal shows the keys only until the start line.
+        HasHint := if (HudMode >= 2 or (HudMode = 1 and IsBeforeStart?)) { true } else { false }
+        ShowIf(TurboHintText, HasHint)
+        TurboW := if (HasHint?) { 480.0 } else { 380.0 }
+        TurboH := if (HasHint?) { 78.0 } else { 50.0 }
+        TurboBorder.SetDesiredSize(vector2{X := TurboW + 6.0, Y := TurboH + 6.0})
+        TurboBg.SetDesiredSize(vector2{X := TurboW, Y := TurboH})
 
     # Updates live telemetry (stage archetype, mode, timer, global FAULTS & Medal pace, progress, rank).
     UpdateTelemetry<public>(
@@ -268,6 +395,13 @@ player_race_hud := class:
         if (IsDisposed?):
             return
 
+        IsMultiNow := if (TotalPlayers > 1) { true } else { false }
+        IsWaiting := if (HasStarted?) { false } else { true }
+        if (IsMultiNow <> IsMultiHud or IsWaiting <> IsBeforeStart):
+            set IsMultiHud = IsMultiNow
+            set IsBeforeStart = IsWaiting
+            ApplyHudLayout()
+
         L := Lang
         StageMetaText.SetText(HudTextMsg(Tr(L, "{ModeLabel}  ·  NV {DifficultyLevel}  ·  {PackLabel}", "{ModeLabel}  ·  LV {DifficultyLevel}  ·  {PackLabel}")))
         LocArch := TranslateArchetypeName(L, ArchetypeName)
@@ -286,7 +420,21 @@ player_race_hud := class:
 
         PenaltyInt := if (P := Floor[PenaltySeconds]) { P } else { 0 }
         GoldTarget := ParTimeSeconds * 1.12
-        if (FaultCount = 0):
+        if (IsTrialsMode?):
+            # Trials medals go by faults: 0 = Gold (Platinum in time), up to 2 = Silver, more = Bronze.
+            if (FaultCount = 0 and TotalSeconds <= ParTimeSeconds):
+                PenaltyText.SetText(HudTextMsg(Tr(L, "FALLOS: 0   ·   PLATINO <= {FormatRaceTime(ParTimeSeconds)}", "FAULTS: 0   ·   PLATINUM <= {FormatRaceTime(ParTimeSeconds)}")))
+                PenaltyText.SetTextColor(MakeColorFromSRGB(0.42, 0.94, 0.68))
+            else if (FaultCount = 0):
+                PenaltyText.SetText(HudTextMsg(Tr(L, "FALLOS: 0   ·   ORO", "FAULTS: 0   ·   GOLD")))
+                PenaltyText.SetTextColor(MakeColorFromSRGB(1.0, 0.84, 0.30))
+            else if (FaultCount <= 2):
+                PenaltyText.SetText(HudTextMsg(Tr(L, "FALLOS: {FaultCount} (+{PenaltyInt}s)   ·   PLATA", "FAULTS: {FaultCount} (+{PenaltyInt}s)   ·   SILVER")))
+                PenaltyText.SetTextColor(MakeColorFromSRGB(0.80, 0.88, 0.96))
+            else:
+                PenaltyText.SetText(HudTextMsg(Tr(L, "FALLOS: {FaultCount} (+{PenaltyInt}s)   ·   BRONCE", "FAULTS: {FaultCount} (+{PenaltyInt}s)   ·   BRONZE")))
+                PenaltyText.SetTextColor(MakeColorFromSRGB(1.0, 0.45, 0.42))
+        else if (FaultCount = 0):
             PenaltyText.SetText(HudTextMsg(Tr(L, "FALLOS: 0   ·   ORO <= {FormatRaceTime(GoldTarget)}", "FAULTS: 0   ·   GOLD <= {FormatRaceTime(GoldTarget)}")))
             PenaltyText.SetTextColor(MakeColorFromSRGB(0.42, 0.94, 0.68))
         else if (FaultCount = 1):
@@ -321,12 +469,12 @@ player_race_hud := class:
 
         if (IsTrialsMode?):
             TurboHintText.SetText(HudTextMsg(Tr(L,
-                "[ESPACIO / A] SALTO   ·   [B / Q] NITRO   ·   [↓] MODO / REINICIAR",
-                "[SPACE / A] JUMP   ·   [B / Q] NITRO   ·   [↓] MODE / RESTART")))
+                "TECLADO   [Q] TURBO  ·  [ESPACIO] SALTO  ·  [B] MENÚ\nMANDO   [B / ○] TURBO  ·  [A / ×] SALTO  ·  [↓] MENÚ",
+                "KEYBOARD   [Q] TURBO  ·  [SPACE] JUMP  ·  [B] MENU\nGAMEPAD   [B / ○] TURBO  ·  [A / ×] JUMP  ·  [↓] MENU")))
         else:
             TurboHintText.SetText(HudTextMsg(Tr(L,
-                "[B / Q] TURBO   ·   [CLICK DER / L2] ACROBACIA   ·   [↓] MODO Y GARAJE",
-                "[B / Q] TURBO   ·   [RIGHT CLICK / L2] STUNT   ·   [↓] MODE & GARAGE")))
+                "TECLADO   [Q] TURBO  ·  [CLIC DER] TRUCO EN EL AIRE  ·  [B] MENÚ\nMANDO   [B / ○] TURBO  ·  [LT / L2] TRUCO EN EL AIRE  ·  [↓] MENÚ",
+                "KEYBOARD   [Q] TURBO  ·  [RIGHT CLICK] AIR TRICK  ·  [B] MENU\nGAMEPAD   [B / ○] TURBO  ·  [LT / L2] AIR TRICK  ·  [↓] MENU")))
 
     # Updates Phase 3 rider/bike/coins strip and bottom-center rechargeable Turbo/Nitro gauge.
     UpdatePhase3Telemetry<public>(
@@ -351,7 +499,7 @@ player_race_hud := class:
             StuntLineText.SetText(HudTextMsg(Tr(L, "TRUCOS: {StageStuntScore} PTS  ·  EQUILIBRIO MULTI", "TRICKS: {StageStuntScore} PTS  ·  MULTI BALANCE")))
             StuntLineText.SetTextColor(MakeColorFromSRGB(0.76, 0.92, 1.0))
         else:
-            StuntLineText.SetText(HudTextMsg(Tr(L, "ACROBACIAS: {StageStuntScore} PTS   ·   [B] MODO / GARAJE", "STUNTS: {StageStuntScore} PTS   ·   [B] MODE / GARAGE")))
+            StuntLineText.SetText(HudTextMsg(Tr(L, "ACROBACIAS: {StageStuntScore} PTS", "STUNTS: {StageStuntScore} PTS")))
             StuntLineText.SetTextColor(MakeColorFromSRGB(1.0, 0.86, 0.36))
 
         ClampedTurbo := if (TurboChargePct < 0.0) { 0.0 } else if (TurboChargePct > 100.0) { 100.0 } else { TurboChargePct }
@@ -379,7 +527,7 @@ player_race_hud := class:
     UpdateTrickCombo<public>(IsVisible:logic, ComboCount:int, LastTrickName:string, PendingPoints:int):void =
         if (IsDisposed?):
             return
-        if (IsVisible = false):
+        if (IsVisible = false or HudMode = 0):
             TrickComboCard.SetVisibility(widget_visibility.Hidden)
             return
 
@@ -428,7 +576,7 @@ player_race_hud := class:
     ):void =
         if (IsDisposed?):
             return
-        if (HasCallout = false):
+        if (HasCallout = false or HudMode = 0):
             CoDriverCard.SetVisibility(widget_visibility.Hidden)
             return
 
@@ -472,7 +620,7 @@ player_race_hud := class:
     UpdateSkiJumpMeter<public>(IsVisible:logic, JumpLabel:string, FlightMeters:int, AirtimeTenths:int):void =
         if (IsDisposed?):
             return
-        if (IsVisible = false):
+        if (IsVisible = false or HudMode = 0):
             SkiJumpCard.SetVisibility(widget_visibility.Hidden)
             return
 
@@ -486,6 +634,9 @@ player_race_hud := class:
     # Shows a styled transient banner for checkpoint splits (1), penalties (2), gold stunts/jumps (3), or stage info (0).
     ShowToast<public>(Headline:string, Subline:string, StyleKind:int, DurationSec:float):void =
         if (IsDisposed?):
+            return
+        # Minimal keeps faults and notices, but not checkpoint splits or trick scores.
+        if (HudMode = 0 and (StyleKind = 1 or StyleKind = 3)):
             return
         ToastMainText.SetText(HudTextMsg(Headline))
         ToastSubText.SetText(HudTextMsg(Subline))
@@ -571,8 +722,8 @@ player_race_hud := class:
             "STUNTS: {TotalStuntPts} PTS   ·   LV {DifficultyLevel} RECORDS: #{TimeBoardRank} TIME  /  #{StuntBoardRank} TRICKS")))
         ApplyVictoryStandings(MultiplayerStandings)
         VictoryCountdownText.SetText(HudTextMsg(Tr(L,
-            "Preparando {NextStageLabel} en {CountdownSec}s...  (Pulsa [B] para Modo / Garaje)",
-            "Preparing {NextStageLabel} in {CountdownSec}s...  (Press [B] for Mode / Garage)")))
+            "Preparando {NextStageLabel} en {CountdownSec}s...  (Menú: [B] · mando [↓])",
+            "Preparing {NextStageLabel} in {CountdownSec}s...  (Menu: [B] · gamepad [↓])")))
         VictoryCard.SetVisibility(widget_visibility.Visible)
         set VictoryAnimToken += 1
         CurrentToken := VictoryAnimToken
@@ -612,7 +763,95 @@ player_race_hud := class:
         UpdateVictoryCountdown(NextStageLabel, CountdownSec)
         VictoryCard.SetVisibility(widget_visibility.Visible)
 
+    # Final card of a cup: time, medal, points and faults of its nine stages, plus the totals.
+    ShowCupSummary<public>(CupLabel:string, Results:[]cup_stage_result, CountdownSec:int):void =
+        if (IsDisposed?):
+            return
+        L := Lang
+        var StageRows:string = Tr(L, "ETAPA", "STAGE")
+        var TimeRows:string = Tr(L, "TIEMPO", "TIME")
+        var MedalRows:string = Tr(L, "MEDALLA", "MEDAL")
+        var PointRows:string = Tr(L, "PUNTOS", "POINTS")
+        var FaultRows:string = Tr(L, "FALLOS", "FAULTS")
+        var TotalTime:float = 0.0
+        var TotalPoints:int = 0
+        var TotalFaults:int = 0
+        var TotalCoins:int = 0
+        var Platinums:int = 0
+        var Golds:int = 0
+        var Silvers:int = 0
+        var Bronzes:int = 0
+        for (Lv := 1..ArchetypeCount):
+            Theme := ResolveStageTheme(101, Lv)
+            StageName := TranslateArchetypeName(L, Theme(1))
+            var TimeCell:string = "-"
+            var MedalCell:string = Tr(L, "SIN TERMINAR", "NOT FINISHED")
+            var PointCell:string = "-"
+            var FaultCell:string = "-"
+            for (Res : Results, Res.Level = Lv):
+                set TimeCell = FormatRaceTime(Res.TimeSec)
+                set MedalCell = GetMedalNameLoc(L, Res.MedalTier)
+                set PointCell = "{Res.StuntScore}"
+                set FaultCell = "{Res.FaultCount}"
+                set TotalTime += Res.TimeSec
+                set TotalPoints += Res.StuntScore
+                set TotalFaults += Res.FaultCount
+                set TotalCoins += Res.Coins
+                if (Res.MedalTier >= 4):
+                    set Platinums += 1
+                else if (Res.MedalTier = 3):
+                    set Golds += 1
+                else if (Res.MedalTier = 2):
+                    set Silvers += 1
+                else:
+                    set Bronzes += 1
+            set StageRows = "{StageRows}\n{Lv}. {StageName}"
+            set TimeRows = "{TimeRows}\n{TimeCell}"
+            set MedalRows = "{MedalRows}\n{MedalCell}"
+            set PointRows = "{PointRows}\n{PointCell}"
+            set FaultRows = "{FaultRows}\n{FaultCell}"
+        DoneCount := Results.Length
+
+        VictoryBorder.SetColor(MakeColorFromSRGB(1.0, 0.84, 0.18))
+        VictoryHeadlineText.SetTextColor(MakeColorFromSRGB(1.0, 0.88, 0.30))
+        VictoryMedalText.SetTextColor(MakeColorFromSRGB(0.54, 0.98, 1.0))
+        if (DoneCount >= ArchetypeCount):
+            VictoryHeadlineText.SetText(HudTextMsg(Tr(L, "¡{CupLabel} COMPLETADA!", "{CupLabel} COMPLETE!")))
+        else:
+            VictoryHeadlineText.SetText(HudTextMsg(Tr(L, "FIN DE {CupLabel}  ·  {DoneCount} DE {ArchetypeCount} ETAPAS", "END OF {CupLabel}  ·  {DoneCount} OF {ArchetypeCount} STAGES")))
+        VictoryMedalText.SetText(HudTextMsg(Tr(L,
+            "TIEMPO TOTAL: {FormatRaceTime(TotalTime)}   ·   {TotalPoints} PUNTOS",
+            "TOTAL TIME: {FormatRaceTime(TotalTime)}   ·   {TotalPoints} POINTS")))
+        VictoryStatsText.SetText(HudTextMsg(Tr(L,
+            "Platino: {Platinums}  ·  Oro: {Golds}  ·  Plata: {Silvers}  ·  Bronce: {Bronzes}",
+            "Platinum: {Platinums}  ·  Gold: {Golds}  ·  Silver: {Silvers}  ·  Bronze: {Bronzes}")))
+        VictoryRecordsText.SetText(HudTextMsg(Tr(L,
+            "FALLOS: {TotalFaults}   ·   PREMIOS DE ETAPA: +{TotalCoins} MONEDAS",
+            "FAULTS: {TotalFaults}   ·   STAGE REWARDS: +{TotalCoins} COINS")))
+        ApplyVictoryStandings("")
+        CupStageCol.SetText(HudTextMsg(StageRows))
+        CupTimeCol.SetText(HudTextMsg(TimeRows))
+        CupMedalCol.SetText(HudTextMsg(MedalRows))
+        CupPointsCol.SetText(HudTextMsg(PointRows))
+        CupFaultsCol.SetText(HudTextMsg(FaultRows))
+        CupTable.SetVisibility(widget_visibility.Visible)
+        VictoryBorder.SetDesiredSize(vector2{X := 860.0, Y := 640.0})
+        VictoryBg.SetDesiredSize(vector2{X := 852.0, Y := 632.0})
+        UpdateCupSummaryCountdown(CountdownSec)
+        VictoryCard.SetVisibility(widget_visibility.Visible)
+        set VictoryAnimToken += 1
+        CurrentToken := VictoryAnimToken
+        spawn { AnimateTrophyPop(CurrentToken) }
+
+    UpdateCupSummaryCountdown<public>(CountdownSec:int):void =
+        if (IsDisposed?):
+            return
+        VictoryCountdownText.SetText(HudTextMsg(Tr(Lang,
+            "Elige otra copa o repite esta: menú en {CountdownSec}s",
+            "Pick another cup or play this one again: menu in {CountdownSec}s")))
+
     ApplyVictoryStandings<private>(StandingsText:string):void =
+        CupTable.SetVisibility(widget_visibility.Collapsed)
         if (StandingsText = ""):
             VictoryStandingsText.SetText(HudTextMsg(""))
             VictoryStandingsText.SetVisibility(widget_visibility.Collapsed)
@@ -635,8 +874,8 @@ player_race_hud := class:
         if (IsDisposed?):
             return
         VictoryCountdownText.SetText(HudTextMsg(Tr(Lang,
-            "Esperando a otros pilotos ({WaitRemainingSec}s)...  (Pulsa [B] para Modo / Garaje)",
-            "Waiting for other riders ({WaitRemainingSec}s)...  (Press [B] for Mode / Garage)")))
+            "Esperando a otros pilotos ({WaitRemainingSec}s)...  (Menú: [B] · mando [↓])",
+            "Waiting for other riders ({WaitRemainingSec}s)...  (Menu: [B] · gamepad [↓])")))
 
     # Updates only the countdown text during the victory summary transition.
     UpdateVictoryCountdown<public>(NextStageLabel:string, CountdownSec:int):void =
@@ -644,8 +883,8 @@ player_race_hud := class:
             return
         if (CountdownSec > 0):
             VictoryCountdownText.SetText(HudTextMsg(Tr(Lang,
-                "Siguiente etapa ({NextStageLabel}) en {CountdownSec}s...  (Pulsa [B] para Modo / Garaje)",
-                "Next stage ({NextStageLabel}) in {CountdownSec}s...  (Press [B] for Mode / Garage)")))
+                "A continuación, {NextStageLabel} en {CountdownSec}s...  (Menú: [B] · mando [↓])",
+                "Next up, {NextStageLabel} in {CountdownSec}s...  (Menu: [B] · gamepad [↓])")))
         else:
             VictoryCountdownText.SetText(HudTextMsg(Tr(Lang, "¡Construyendo {NextStageLabel}...!", "Building {NextStageLabel}...!")))
 
@@ -712,23 +951,25 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
             DefaultJustification := text_justification.Left
         }
 
+        TopLeftBorder := color_block{
+            DefaultColor := MakeColorFromSRGB(0.18, 0.76, 0.96),
+            DefaultOpacity := 0.88,
+            DefaultDesiredSize := vector2{X := 378.0, Y := 118.0}
+        }
+        TopLeftBg := color_block{
+            DefaultColor := MakeColorFromSRGB(0.04, 0.08, 0.14),
+            DefaultOpacity := 0.92,
+            DefaultDesiredSize := vector2{X := 372.0, Y := 112.0}
+        }
         TopLeftCard := overlay{
             Slots := array{
                 overlay_slot{
-                    Widget := color_block{
-                        DefaultColor := MakeColorFromSRGB(0.18, 0.76, 0.96),
-                        DefaultOpacity := 0.88,
-                        DefaultDesiredSize := vector2{X := 378.0, Y := 118.0}
-                    },
+                    Widget := TopLeftBorder,
                     HorizontalAlignment := horizontal_alignment.Center,
                     VerticalAlignment := vertical_alignment.Center
                 },
                 overlay_slot{
-                    Widget := color_block{
-                        DefaultColor := MakeColorFromSRGB(0.04, 0.08, 0.14),
-                        DefaultOpacity := 0.92,
-                        DefaultDesiredSize := vector2{X := 372.0, Y := 112.0}
-                    },
+                    Widget := TopLeftBg,
                     HorizontalAlignment := horizontal_alignment.Center,
                     VerticalAlignment := vertical_alignment.Center
                 },
@@ -736,11 +977,11 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
                     Widget := color_block{
                         DefaultColor := MakeColorFromSRGB(0.22, 0.88, 1.0),
                         DefaultOpacity := 1.0,
-                        DefaultDesiredSize := vector2{X := 372.0, Y := 4.0}
+                        DefaultDesiredSize := vector2{X := 1.0, Y := 4.0}
                     },
-                    HorizontalAlignment := horizontal_alignment.Center,
+                    HorizontalAlignment := horizontal_alignment.Fill,
                     VerticalAlignment := vertical_alignment.Top,
-                    Padding := margin{Top := 3.0}
+                    Padding := margin{Left := 3.0, Top := 3.0, Right := 3.0}
                 },
                 overlay_slot{
                     Widget := stack_box{
@@ -839,7 +1080,7 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
             DefaultJustification := text_justification.Left
         }
         StuntLineText := text_block{
-            DefaultText := HudTextMsg("ACROBACIAS: 0 PTS   ·   [B] MODO / GARAJE"),
+            DefaultText := HudTextMsg("ACROBACIAS: 0 PTS"),
             DefaultTextColor := MakeColorFromSRGB(1.0, 0.86, 0.36),
             DefaultTextSize := 13.0,
             DefaultJustification := text_justification.Left
@@ -1071,7 +1312,7 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
         TurboBorder := color_block{
             DefaultColor := MakeColorFromSRGB(0.18, 0.78, 0.98),
             DefaultOpacity := 0.90,
-            DefaultDesiredSize := vector2{X := 436.0, Y := 68.0}
+            DefaultDesiredSize := vector2{X := 486.0, Y := 84.0}
         }
         TurboLabelText := text_block{
             DefaultText := HudTextMsg("TURBO NITRO  100%   ·   LISTO"),
@@ -1106,10 +1347,15 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
             }
         }
         TurboHintText := text_block{
-            DefaultText := HudTextMsg("[CLICK IZQ] TURBO   ·   [CLICK DER] ACROBACIA   ·   [B] MODO Y GARAJE"),
+            DefaultText := HudTextMsg(""),
             DefaultTextColor := MakeColorFromSRGB(0.76, 0.86, 0.96),
             DefaultTextSize := 11.5,
             DefaultJustification := text_justification.Center
+        }
+        TurboBg := color_block{
+            DefaultColor := MakeColorFromSRGB(0.03, 0.07, 0.14),
+            DefaultOpacity := 0.93,
+            DefaultDesiredSize := vector2{X := 480.0, Y := 78.0}
         }
         TurboCard := overlay{
             Slots := array{
@@ -1119,11 +1365,7 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
                     VerticalAlignment := vertical_alignment.Center
                 },
                 overlay_slot{
-                    Widget := color_block{
-                        DefaultColor := MakeColorFromSRGB(0.03, 0.07, 0.14),
-                        DefaultOpacity := 0.93,
-                        DefaultDesiredSize := vector2{X := 430.0, Y := 62.0}
-                    },
+                    Widget := TurboBg,
                     HorizontalAlignment := horizontal_alignment.Center,
                     VerticalAlignment := vertical_alignment.Center
                 },
@@ -1408,6 +1650,47 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
             DefaultJustification := text_justification.Center
         }
         VictoryStandingsText.SetVisibility(widget_visibility.Collapsed)
+        CupStageCol := text_block{
+            DefaultText := HudTextMsg(""),
+            DefaultTextColor := MakeColorFromSRGB(0.92, 0.97, 1.0),
+            DefaultTextSize := 15.0,
+            DefaultJustification := text_justification.Left
+        }
+        CupTimeCol := text_block{
+            DefaultText := HudTextMsg(""),
+            DefaultTextColor := MakeColorFromSRGB(0.46, 0.92, 1.0),
+            DefaultTextSize := 15.0,
+            DefaultJustification := text_justification.Center
+        }
+        CupMedalCol := text_block{
+            DefaultText := HudTextMsg(""),
+            DefaultTextColor := MakeColorFromSRGB(1.0, 0.88, 0.42),
+            DefaultTextSize := 15.0,
+            DefaultJustification := text_justification.Center
+        }
+        CupPointsCol := text_block{
+            DefaultText := HudTextMsg(""),
+            DefaultTextColor := MakeColorFromSRGB(0.92, 0.97, 1.0),
+            DefaultTextSize := 15.0,
+            DefaultJustification := text_justification.Right
+        }
+        CupFaultsCol := text_block{
+            DefaultText := HudTextMsg(""),
+            DefaultTextColor := MakeColorFromSRGB(0.92, 0.97, 1.0),
+            DefaultTextSize := 15.0,
+            DefaultJustification := text_justification.Right
+        }
+        CupTable := stack_box{
+            Orientation := orientation.Horizontal,
+            Slots := array{
+                stack_box_slot{Widget := CupStageCol, Padding := margin{Right := 30.0}},
+                stack_box_slot{Widget := CupTimeCol, Padding := margin{Right := 30.0}},
+                stack_box_slot{Widget := CupMedalCol, Padding := margin{Right := 30.0}},
+                stack_box_slot{Widget := CupPointsCol, Padding := margin{Right := 30.0}},
+                stack_box_slot{Widget := CupFaultsCol}
+            }
+        }
+        CupTable.SetVisibility(widget_visibility.Collapsed)
         VictoryCountdownText := text_block{
             DefaultText := HudTextMsg(""),
             DefaultTextColor := MakeColorFromSRGB(0.46, 0.92, 1.0),
@@ -1466,6 +1749,11 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
                                 Padding := margin{Bottom := 8.0}
                             },
                             stack_box_slot{
+                                Widget := CupTable,
+                                HorizontalAlignment := horizontal_alignment.Center,
+                                Padding := margin{Bottom := 10.0}
+                            },
+                            stack_box_slot{
                                 Widget := VictoryCountdownText,
                                 HorizontalAlignment := horizontal_alignment.Center,
                                 Padding := margin{Bottom := 12.0}
@@ -1479,6 +1767,16 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
         }
         VictoryCard.SetVisibility(widget_visibility.Hidden)
 
+        # One column, so the cards below move up when the HUD mode hides or shrinks one.
+        LeftColumn := stack_box{
+            Orientation := orientation.Vertical,
+            Slots := array{
+                stack_box_slot{Widget := TopLeftCard, HorizontalAlignment := horizontal_alignment.Left},
+                stack_box_slot{Widget := RankCard, HorizontalAlignment := horizontal_alignment.Left, Padding := margin{Top := 6.0}},
+                stack_box_slot{Widget := ProfileCard, HorizontalAlignment := horizontal_alignment.Left, Padding := margin{Top := 6.0}}
+            }
+        }
+
         RootCanvas := canvas{
             Slots := array{
                 canvas_slot{
@@ -1487,23 +1785,7 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
                     Alignment := vector2{X := 0.0, Y := 0.0},
                     SizeToContent := true,
                     ZOrder := 10,
-                    Widget := TopLeftCard
-                },
-                canvas_slot{
-                    Anchors := anchors{Minimum := vector2{X := 0.0, Y := 0.0}, Maximum := vector2{X := 0.0, Y := 0.0}},
-                    Offsets := margin{Left := 24.0, Top := 146.0},
-                    Alignment := vector2{X := 0.0, Y := 0.0},
-                    SizeToContent := true,
-                    ZOrder := 10,
-                    Widget := RankCard
-                },
-                canvas_slot{
-                    Anchors := anchors{Minimum := vector2{X := 0.0, Y := 0.0}, Maximum := vector2{X := 0.0, Y := 0.0}},
-                    Offsets := margin{Left := 24.0, Top := 194.0},
-                    Alignment := vector2{X := 0.0, Y := 0.0},
-                    SizeToContent := true,
-                    ZOrder := 10,
-                    Widget := ProfileCard
+                    Widget := LeftColumn
                 },
                 canvas_slot{
                     Anchors := anchors{Minimum := vector2{X := 0.5, Y := 0.0}, Maximum := vector2{X := 0.5, Y := 0.0}},
@@ -1621,7 +1903,19 @@ CreatePlayerRaceHud(InPlayer:player):?player_race_hud =
                 VictoryStatsText := VictoryStatsText,
                 VictoryRecordsText := VictoryRecordsText,
                 VictoryStandingsText := VictoryStandingsText,
-                VictoryCountdownText := VictoryCountdownText
+                CupTable := CupTable,
+                CupStageCol := CupStageCol,
+                CupTimeCol := CupTimeCol,
+                CupMedalCol := CupMedalCol,
+                CupPointsCol := CupPointsCol,
+                CupFaultsCol := CupFaultsCol,
+                VictoryCountdownText := VictoryCountdownText,
+                TopLeftBorder := TopLeftBorder,
+                TopLeftBg := TopLeftBg,
+                RankCard := RankCard,
+                ProfileCard := ProfileCard,
+                TopCenterCard := TopCenterCard,
+                TurboBg := TurboBg
             }
         }
     else:

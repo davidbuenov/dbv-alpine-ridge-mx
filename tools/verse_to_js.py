@@ -120,22 +120,38 @@ def expr(s):
                     out += "{" + ", ".join(f"{a.strip()}: {expr(b.strip())}" for a, b in fields) + "}"
                 i = k + 1
                 continue
-            enum = re.match(r"(track_\w+|modular_road_piece_kind)\.(\w+)", s[i:])
+            enum = re.match(r"(track_\w+|trials_\w+_kind|modular_road_piece_kind)\.(\w+)", s[i:])
             if enum:
                 out += f'"{enum.group(2)}"'
                 i += enum.end()
                 continue
-            if word in ("Mod", "Floor") and s[j:j + 1] == "[":
+            if word in ("Mod", "Floor", "Quotient") and s[j:j + 1] == "[":
                 k = closing(s, j)
                 out += f"{word}(" + ", ".join(expr(p) for p in split_top(s[j + 1:k])) + ")"
+                i = k + 1
+                continue
+            if word in TUPLES and s[j:j + 1] == "(":
+                k = closing(s, j)
+                out += f"{word}[{expr(s[j + 1:k])}]"
                 i = k + 1
                 continue
             out += word
             i = j
             continue
+        if c == "(" and (i == 0 or not (s[i - 1].isalnum() or s[i - 1] == "_")):
+            k = closing(s, i)
+            parts = split_top(s[i + 1:k])
+            inner = ", ".join(expr(p) for p in parts)
+            out += f"[{inner}]" if len(parts) > 1 else f"({inner})"
+            i = k + 1
+            continue
         out += c
         i += 1
     return out
+
+
+TUPLES = {"Theme", "SignStep", "Step", "Change", "Spot"}
+BINDINGS = set()
 
 
 def cond(s):
@@ -143,9 +159,10 @@ def cond(s):
     for p in split_top(s):
         bind = re.match(r"(\w+) := (.+)", p)
         if bind:
+            BINDINGS.add(bind.group(1))
             parts.append(f"({bind.group(1)} = {expr(bind.group(2))}, true)")
             continue
-        p = re.sub(r"(?<![<>:!=])=(?!=)", "===", p).replace("?", "")
+        p = re.sub(r"(?<![<>:!=])=(?!=)", "===", p.replace("<>", "!==")).replace("?", "")
         p = re.sub(r"\band\b", "&&", re.sub(r"\bor\b", "||", p))
         parts.append(expr(p))
     return " && ".join(parts)
@@ -186,13 +203,41 @@ def block(lines, start, indent, returns):
             js.append(pad + "}")
             i = j
             continue
-        value_if = re.match(r"(\w+) := if \((.*)\):$", t)
+        value_if = re.match(r"(?:var )?(\w+)(?::[^=]+)? :?= if \((.*)\):$", t)
         if value_if:
-            # `X := if (C):` followed by one value per branch
-            name, code = value_if.group(1), f"{pad}let {value_if.group(1)} = ({cond(value_if.group(2))}) ? "
-            assert lines[i + 2] == (ind, "else:"), t
-            js.append(f"{code}{expr(lines[i + 1][1])} : {expr(lines[i + 3][1])};")
-            i += 4
+            # `X := if (C):` with one value per branch, `else if` chains included
+            code, c, j = f"{pad}let {value_if.group(1)} = ", value_if.group(2), nxt
+            while True:
+                code += f"({cond(c)}) ? {expr(lines[j][1])} : "
+                other = re.match(r"else if \((.*)\):$", lines[j + 1][1])
+                if not other:
+                    break
+                c, j = other.group(1), j + 2
+            assert lines[j + 1] == (ind, "else:"), t
+            js.append(code + expr(lines[j + 2][1]) + ";")
+            i = j + 3
+            continue
+        value_case = re.match(r"(?:var )?(\w+)(?::[^=]+)? :?= case \((.*)\):$", t)
+        if value_case:
+            # `X := case (Y):` with one value per arm
+            code, j = f"{pad}let {value_case.group(1)} = ", nxt
+            while j < len(lines) and lines[j][0] > ind:
+                label, arm = (x.strip() for x in lines[j][1].split("=>", 1))
+                if not arm:
+                    j, arm = j + 1, lines[j + 1][1]
+                value = expr(arm)
+                code += value if label == "_" else f"{expr(value_case.group(2))} === {expr(label)} ? {value} : "
+                j += 1
+            js.append(code + ";")
+            i = j
+            continue
+        each = re.match(r"for \((\w+) : (.+)\):$", t)
+        if each:
+            name, (source, *filters) = each.group(1), split_top(each.group(2))
+            body, i = block(lines, nxt, ind, False)
+            if filters:
+                body = [f"{pad}  if (!({cond(', '.join(filters))})) continue;"] + body
+            js += [f"{pad}for (const {name} of {expr(source)}) {{"] + body + [pad + "}"]
             continue
         loop = re.match(r"for \((\w+) := (.+)\.\.(.+)\):$", t)
         branch = re.match(r"(else if|if) \((.*)\):$", t)
@@ -209,8 +254,8 @@ def block(lines, start, indent, returns):
             body, i = block(lines, nxt, ind, False)
             js += [pad + head] + body + [pad + "}"]
             continue
-        m = re.match(r"set (\w+) (\+?=) (.*)$", t)
-        d = re.match(r"(?:var )?(\w+)(?::\w+)? :?= (.*)$", t)
+        m = re.match(r"set (\w+) ([-+*/]?=) (.*)$", t)
+        d = re.match(r"(?:var )?(\w+)(?::[^=]+)? :?= (.*)$", t)
         if m:
             name, op, val = m.groups()
             js.append(f"{pad}{name}.push(...{expr(val)});" if val.startswith("array{") and op == "+="
@@ -280,6 +325,9 @@ PRELUDE = """// AUTO-GENERATED by tools/verse_to_js.py from verse/AlpineMX/splin
 // Copyright (c) 2026 David Bueno Vallejo and David Bueno Carmona · MIT License
 const Mod = (a, b) => ((a % b) + b) % b;
 const Floor = Math.floor, Abs = Math.abs;
+const Sin = Math.sin, Cos = Math.cos, Sqrt = Math.sqrt, PiFloat = Math.PI;
+const ArcTan = (y, x) => (x === undefined ? Math.atan(y) : Math.atan2(y, x));
+const Quotient = (a, b) => Math.trunc(a / b);
 const IntToFloat = (v) => v;
 const ClampFloat = (v, a, b) => (v < a ? a : v > b ? b : v);
 const LerpFloat = (a, b, t) => a + (b - a) * t;
@@ -301,7 +349,7 @@ CLASS_HEAD = """class AlpineStageBuilder {
     Object.assign(this, {
       RngState: 17, Points: [], ForkPoints: [], ForkSplitPos: null, HasFork: false, ModularPieces: [],
       Checkpoints: [], Callouts: [], SkiJumpZones: [], VerticalLoops: [], CurF: 700, CurL: 0, CurU: 1500,
-      ApproxDist: 0, CheckpointIdx: 1, SkiJumpIdx: 1, MaxAbsLeftSeen: 1800,
+      ApproxDist: 0, TrialsMovers: [], MoverDeckWidth: 460, CheckpointIdx: 1, SkiJumpIdx: 1, MaxCheckpointUp: 4100, MaxAbsLeftSeen: 1800,
     }, init);
   }
   RollRange(min, max) {
@@ -335,8 +383,13 @@ js.append("""function ResolveThemeForArchetype(arch, level) {
   const row = arch === "WhoopsCanyon" ? rows[level % 2 === 0 ? 0 : 1] : arch === "AlpineRidge" ? rows[level >= 9 ? 0 : 1] : rows[0];
   return [arch, ...row];
 }
-const ARCHETYPES = ["AlpineRidge", "SkiJumping", "AlpineTrials", "AlpineGrandPrix", "GlacierDescent", "MountainPass", "SkyBridges", "WhoopsCanyon"];
-const ResolveStageTheme = (seed, level) => ResolveThemeForArchetype(ARCHETYPES[Mod(level - 1, 8)], level);
+const ARCHETYPES = ["AlpineRidge", "SkiJumping", "AlpineTrials", "AlpineGrandPrix", "GlacierDescent", "MountainPass", "SkyBridges", "WhoopsCanyon", "AlpineForest"];
+const ResolveStageTheme = (seed, level) => ResolveThemeForArchetype(ARCHETYPES[Mod(level - 1, ArchetypeCount)], level);
+const ArchetypeCount = ARCHETYPES.length;
+const GetArchetypeIndex = (arch) => ARCHETYPES.indexOf(arch);
+// Cups: Vertigo, Glacier and Extreme (1..3) are harder and narrower. Mirrors the two Verse functions.
+const GetTrackLevelFactor = (cup, level) => ClampFloat((level - 1 + (cup >= 1 && cup <= 3 ? cup : 0)) * 0.22, 0, 1);
+const GetCupWidthScale = (cup, arch) => (arch === "AlpineTrials" || arch === "AlpineGrandPrix" ? 1 : [1, 0.97, 0.94, 0.9][cup] || 1);
 function ComputeStageParTime(arch, length) {
   const p = PAR[arch] || PAR._;
   return ClampFloat(length / p[0], p[1], p[2]);
@@ -344,12 +397,10 @@ function ComputeStageParTime(arch, length) {
 body = "\n".join(gen_body)
 body = re.sub(r"\bBuilder = \{", "Builder = new AlpineStageBuilder({", body)
 body = re.sub(r"(new AlpineStageBuilder\(\{.*\});", r"\1);", body)
-body = re.sub(r"\b(Theme|SignStep)\((\d)\)", r"\1[\2]", body)
-js.append("function GenerateAlpineTrackWithMode(Seed, DifficultyLevel, LockArchetype, ForcedArchetype) {\n  let M4, M8;\n" + body + "\n}")
+js.append("function GenerateAlpineTrackWithMode(Seed, DifficultyLevel, LockArchetype, ForcedArchetype, CupIdx = 0) {\n" + body + "\n}")
 js.append("const CALLOUTS_EN = " + json.dumps(english, ensure_ascii=False) + ";")
 js.append("window.AlpineTrack = { generate: GenerateAlpineTrackWithMode, ARCHETYPES, CALLOUTS_EN };\n")
-text = "\n".join(js).replace("let M4, M8;", "let M4, M8;", 1)
-# `M` is bound inside conditions of a few builder methods
-text = re.sub(r"\(M = Mod", "(M = Mod", text).replace("const Floor =", "let M;\nconst Floor =", 1)
+# Names bound inside conditions (`if (M := Mod[...])`) are declared once for the whole file.
+text = "\n".join(js).replace("const Floor =", f"let {', '.join(sorted(BINDINGS))};\nconst Floor =", 1)
 OUT.write_text("(() => {\n" + text + "})();\n", encoding="utf-8", newline="\n")
 print(f"{OUT.relative_to(ROOT)}: {len(methods)} builder methods, {len(english)} callouts")

@@ -5,7 +5,7 @@
     </marker>
   </defs>
   <rect width="860" height="330" rx="10" fill="#F8FAFC"/>
-  <text x="430" y="26" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#163A5F">Phase 3 Progression Loop: Economy, Interactive Garage [B], 6 Riders &amp; Dual Leaderboards</text>
+  <text x="430" y="26" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#163A5F">Progression Loop: Economy, In-Race Menu [B / ↓], 6 Riders &amp; Dual Leaderboards</text>
 
   <!-- Column 1: Stage Coin & Nitro Sources -->
   <rect x="20" y="44" width="218" height="206" rx="8" fill="#FFF7ED" stroke="#C2410C" stroke-width="1.4"/>
@@ -26,7 +26,7 @@
 
   <rect x="32" y="205" width="194" height="35" rx="4" fill="#FFFFFF" stroke="#FDBA74"/>
   <text x="129" y="219" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.2" font-weight="700" fill="#9A3412">Summit Finish Arch</text>
-  <text x="129" y="232" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.2" fill="#475569">160 + 30×Lv (+60 Clean + 5% Stunt)</text>
+  <text x="129" y="232" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.2" fill="#475569">160 + 30×Lv + Medal (20–120) + 5% Stunt</text>
 
   <!-- Column 2: Persistent Profile + 3-Tab Garage -->
   <rect x="268" y="44" width="324" height="206" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.4"/>
@@ -34,17 +34,17 @@
   <text x="430" y="62" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#FFFFFF">2. Persistent Garage [B] (weak_map)</text>
 
   <rect x="282" y="82" width="296" height="48" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
-  <text x="430" y="97" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1E3A8A">Tab 0 · Upgrades (Lv 0–3) &amp; 2-Bike Fleet</text>
-  <text x="430" y="110" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.2" fill="#475569">Speed (+15%) · Turbo (3.4s) · Control (-1.35s) · Tricks (5 figures, x1.65)</text>
+  <text x="430" y="97" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1E3A8A">Garage · Upgrades (Lv 0–3) &amp; 2-Bike Fleet</text>
+  <text x="430" y="110" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.2" fill="#475569">Engine (+6 km/h) · Turbo (100 km/h, 3.4 s) · Control (-1.35s) · Tricks (5 figures, x1.65)</text>
   <text x="430" y="122" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.2" fill="#0F766E">Dirt Bike (default) &amp; Sport Bike (240 Coins or FREE on Level 2 clear)</text>
 
   <rect x="282" y="138" width="296" height="48" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
-  <text x="430" y="153" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1E3A8A">Tab 1 · 6 Alpine Riders &amp; 3D Paddock</text>
+  <text x="430" y="153" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1E3A8A">Riders · 6 Alpine Riders &amp; 3D Paddock</text>
   <text x="430" y="166" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.2" fill="#475569">Burnoff · Control · Hairpin · Jade Racer · Overtaker · Alpine Ace</text>
   <text x="430" y="178" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.2" fill="#475569">Active gameplay specialty per rider + optional Team Uniform toggle</text>
 
   <rect x="282" y="194" width="296" height="46" rx="5" fill="#FFFFFF" stroke="#93C5FD"/>
-  <text x="430" y="209" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1E3A8A">Tab 2 · Dual Per-Level Leaderboards (Top 6)</text>
+  <text x="430" y="209" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#1E3A8A">Records · by Cup, Mode and Level (Top 6)</text>
   <text x="430" y="222" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.2" fill="#475569">Category A: Best Times (ascending, bike badge)</text>
   <text x="430" y="234" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.2" fill="#475569">Category B: Highest Acrobatics (Aerial Stunts + Ski Jumping, rider badge)</text>
 
@@ -66,12 +66,12 @@
   <rect x="634" y="194" width="194" height="46" rx="4" fill="#FFFFFF" stroke="#86EFAC"/>
   <text x="731" y="209" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.2" font-weight="700" fill="#166534">Victory Overlay (~6 s)</text>
   <text x="731" y="222" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.1" fill="#475569">T_WinnerTrophy + Time Rank #</text>
-  <text x="731" y="234" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.1" fill="#475569">+ Stunt Rank # + Auto Lv+1</text>
+  <text x="731" y="234" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.1" fill="#475569">+ Stunt Rank # · Cup summary after stage 9</text>
 
   <!-- Bottom Banner: Multiplayer Anti-Snowball Guardrail -->
   <rect x="20" y="264" width="820" height="52" rx="7" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.3"/>
   <text x="430" y="283" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="700" fill="#5B21B6">Multiplayer Anti-Snowball Guardrails (Active automatically when Playspace.GetPlayers().Length &gt; 1)</text>
-  <text x="430" y="302" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#4C1D95">Passive Speed capped at +8% · Turbo burst capped at 1.48x · Trailing riders (&gt;= 8% behind leader) gain Slipstream Catch-Up (+4% speed &amp; +35% Turbo recharge)</text>
+  <text x="430" y="302" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#4C1D95">Turbo top speed capped at 90 km/h for everyone · Trailing riders (&gt;= 8% behind the leader) gain Slipstream Catch-Up (+35% Turbo recharge)</text>
 
   <!-- Arrows -->
   <line x1="238" y1="147" x2="266" y2="147" stroke="#475569" stroke-width="2" marker-end="url(#arrDark)"/>

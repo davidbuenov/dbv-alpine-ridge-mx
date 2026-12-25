@@ -205,7 +205,9 @@
     stroke: 0.5pt + gris-claro,
     fill: (x, y) => if y == 0 { azul.lighten(86%) } else if calc.odd(y) { white } else { rgb("#F8FAFC") },
     align: left + horizon,
-    ..celdas,
+    // A real header repeats on every page and is never left alone at the bottom of one.
+    table.header(..celdas.pos().slice(0, cols.len())),
+    ..celdas.pos().slice(cols.len()),
   )
 ]
 
@@ -321,7 +323,7 @@
 }
 
 // ---------- Global Document Rule ----------
-#let manual(titulo: "", autor: "", juego-version: "v0.2.0", guia-version: "v0.6.1", doc) = {
+#let manual(titulo: "", autor: "", juego-version: "v0.3.0", guia-version: "v0.7.0", doc) = {
   set document(title: titulo, author: autor)
   set page(
     paper: "a4",

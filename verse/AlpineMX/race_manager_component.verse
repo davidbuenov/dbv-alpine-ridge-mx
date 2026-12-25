@@ -78,6 +78,18 @@ player_race_state := class:
     var ActiveLoopCenterU<public>:float = 0.0
     var PrevForwardCm<public>:float = 0.0
     var ForwardSpeedCmPerSec<public>:float = 0.0
+    # Real smoothed speed in any direction (ForwardSpeedCmPerSec only sees the world forward axis).
+    var RealSpeedCmPerSec<public>:float = 0.0
+    var PrevSpeedPos<public>:vector3 = vector3{}
+    # Start countdown: the rider waits on foot with locked controls. A new RunId cancels an older countdown.
+    var IsCountdown<public>:logic = false
+    var CountdownRunId<public>:int = 0
+    # Consecutive ticks above MaxSaneBikeSpeedMps (a physics glitch launched the bike).
+    var RunawayTicks<public>:int = 0
+    # Furthest landing that already gave stunt points: repeating a jump behind it gives nothing.
+    var LastScoredLandingF<public>:float = 0.0
+    # Increases on every Turbo press so an older push loop stops by itself.
+    var TurboRunId<public>:int = 0
     var LastSnowAuraTime<public>:float = -10.0
 
     # Ski Jumping flight distance & clean landing scoring state
@@ -97,16 +109,23 @@ player_race_state := class:
     var TurboDrainPerSec<public>:float = 30.0
     var LastTurboPulseTime<public>:float = -10.0
     var LastSportJumpTime<public>:float = -10.0
+    var IsTrialsBraking<public>:logic = false
     var LastPassiveSpeedApplyTime<public>:float = -10.0
     var ActiveRidingBikeKind<public>:int = 0
     # Exact vehicle spawner the rider most recently mounted (used for reliable mid-track dismount recovery).
     var LastBikeSpawner<public>:?vehicle_spawner_device = false
     # Simulation time when the rider was first seen on foot mid-race (-1.0 = riding).
     var DismountedSince<public>:float = -1.0
+    # Forest mode: simulation time when the rider left the path (-1.0 = on the path).
+    var OffRouteSince<public>:float = -1.0
+    # Forest mode: simulation time when the rider got under the road or into a jump gap (-1.0 = not there).
+    var UnderRoadSince<public>:float = -1.0
 
     # Phase 3 Aerial Stunts & Acrobatics Combo state
     var IsAirborne<public>:logic = false
     var AirStartTime<public>:float = 0.0
+    # First moment on the ground after a jump (-1.0 = not landing): the landing must hold before it scores.
+    var LandingSince<public>:float = -1.0
     var PendingComboCount<public>:int = 0
     var PendingComboPoints<public>:int = 0
     var LastTrickName<public>:string = ""
@@ -117,12 +136,19 @@ player_race_state := class:
     # Phase 5.5: coins earned during the current stage, split for the victory summary.
     var StageRunCoins<public>:int = 0
     var StageCheckpointCoins<public>:int = 0
+    # Finished stages of the running cup, for its final summary. Emptied when a cup or mode starts.
+    var CupResults<public>:[]cup_stage_result = array{}
 
     # Per-player persistent audio preferences (Music & SFX ON/OFF) & soundtrack state.
     var MusicOn<public>:logic = true
     var SfxOn<public>:logic = true
+    var MusicLevel<public>:int = 2
+    var SfxLevel<public>:int = 2
     var MusicPref<public>:alpine_music_pref = alpine_music_pref{}
     var ActivePlayingTrackIdx<public>:int = -1
+    # The first song can get lost while the client is still loading: it starts again on the first exit from the menu,
+    # unless the player already chose a song or used the music button.
+    var IsFirstSongConfirmed<public>:logic = false
     # Stable 0..3 multiplayer grid & vehicle spawner slot assigned on join.
     var SlotIndex<public>:int = 0
 
@@ -163,9 +189,15 @@ player_race_state := class:
         set ActiveLoopCenterU = 0.0
         set PrevForwardCm = 0.0
         set ForwardSpeedCmPerSec = 0.0
+        set RealSpeedCmPerSec = 0.0
+        set IsCountdown = false
+        set CountdownRunId += 1
+        set RunawayTicks = 0
+        set LastScoredLandingF = 0.0
         set LastSnowAuraTime = -10.0
         set IsAirborne = false
         set AirStartTime = 0.0
+        set LandingSince = -1.0
         set PendingComboCount = 0
         set PendingComboPoints = 0
         set LastTrickName = ""
@@ -175,7 +207,7 @@ player_race_state := class:
         Hud.UpdateSkiJumpMeter(false, "", 0, 0)
         Hud.UpdateTrickCombo(false, 0, "", 0)
 
-# Manages point-to-point Alpine MX racing across all 8 archetypes (including AlpineTrials 2.5D),
+# Manages point-to-point Alpine MX racing across all 9 archetypes (including AlpineTrials 2.5D),
 # global Faults & Bronze/Silver/Gold/Platinum Medals, Start-of-Game Mode Selector (Arcade Mix vs
 # Archetype Pick), Turbo/Nitro, upgrades, stunts, 6-rider paddock & dual per-level leaderboards.
 race_manager_component<public> := class<final_super>(component, garage_ui_delegate, title_screen_delegate):
@@ -253,9 +285,18 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     @editable
     var TrialsStairProps<public>:[]creative_prop = array{}
 
-    # Seconds between Nitro sustain pulses while the Turbo lasts (capped by speed guardrail).
+    # Speed (cm/s) added by each Turbo push, about 5 pushes per second, until the Turbo cap is reached.
     @editable
-    var TurboPulseIntervalSec<public>:float = 1.4
+    var TurboStepCmPerSec<public>:float = 140.0
+
+    # Speed (cm/s) of the bike right after a checkpoint respawn: 970 = 35 km/h.
+    @editable
+    var RespawnExitSpeedCm<public>:float = 970.0
+
+    # Speed (cm/s) of the bike when it is placed on the Origin pad (almost still).
+    OriginExitSpeedCm<private>:float = 120.0
+    # The impulse pad is shared by all riders: only one push at a time.
+    var<private> IsBoosterBusy:logic = false
 
     # Seconds a rider may stay off the bike mid-race before being put back on one at the last checkpoint.
     @editable
@@ -285,6 +326,10 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     # Input Trigger (Emote / B / D-Pad Down) toggling the Mode Selector, Garage, Riders & Records UI.
     @editable
     var GarageInput<public>:?input_trigger_device = false
+
+    # Input Trigger (Custom 14 Toggle Inventory = D-Pad Up) cycling the HUD mode: Minimal, Normal, Full.
+    @editable
+    var HudModeInput<public>:?input_trigger_device = false
 
     # Origin Pad Dirt Bike Spawners (default motocross fleet).
     @editable
@@ -318,21 +363,31 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     @editable
     var MusicTrackPlayers<public>:[]audio_player_device = array{}
 
-    # Per-player arcade SFX players (Instigator Only, non-spatialized for crisp zero-drop clarity).
+    # The volume of a device cannot change from Verse, so MIN and MAX have their own copies of every device, in the
+    # same order. The ones above are MED.
     @editable
-    var CheckpointSfx<public>:?audio_player_device = false
+    var RadioMusicMin<public>:?radio_device = false
+    @editable
+    var RadioMusicMax<public>:?radio_device = false
+    @editable
+    var MusicTrackPlayersMin<public>:[]audio_player_device = array{}
+    @editable
+    var MusicTrackPlayersMax<public>:[]audio_player_device = array{}
 
+    # Per-player arcade SFX players (Instigator Only, non-spatialized for crisp zero-drop clarity), one list per volume.
+    # Order: 0 = checkpoint, 1 = nitro, 2 = trick landing, 3 = fault, 4 = victory.
     @editable
-    var NitroSfx<public>:?audio_player_device = false
+    var SfxPlayersMin<public>:[]audio_player_device = array{}
+    @editable
+    var SfxPlayersMed<public>:[]audio_player_device = array{}
+    @editable
+    var SfxPlayersMax<public>:[]audio_player_device = array{}
 
-    @editable
-    var TrickLandingSfx<public>:?audio_player_device = false
-
-    @editable
-    var FaultSfx<public>:?audio_player_device = false
-
-    @editable
-    var VictorySfx<public>:?audio_player_device = false
+    CheckpointSfx<private>:int = 0
+    NitroSfx<private>:int = 1
+    TrickLandingSfx<private>:int = 2
+    FaultSfx<private>:int = 3
+    VictorySfx<private>:int = 4
 
     # Dynamic world VFX spawners (Finish fireworks/confetti, Checkpoint sparkles, Landing dust, Ambient Snow).
     @editable
@@ -360,6 +415,12 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     @editable
     var FallThresholdUp<public>:float = 850.0
 
+    # Forest mode: farthest distance from the path and seconds allowed beyond it before returning to the checkpoint.
+    ForestMaxOffRouteCm<private>:float = 1500.0
+    ForestOffRouteGraceSec<private>:float = 2.2
+    # Forest mode: seconds allowed under the road or in a jump gap (closed by the snow banks: there is no way out).
+    ForestUnderRoadGraceSec<private>:float = 0.8
+
     # Base time penalty (seconds) added on each fault respawn (reduced by Control upgrade & Control rider).
     @editable
     var FallPenaltySeconds<public>:float = 3.0
@@ -384,6 +445,29 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     @editable
     var PollIntervalSeconds<public>:float = 0.1
 
+    # Time in the air needed for the first trick, and between two tricks of a combo.
+    MinTrickAirSec<private>:float = 0.35
+    TrickSpacingSec<private>:float = 0.5
+    # The bike must stay upright on the track this long after a jump to score it.
+    LandingHoldSec<private>:float = 0.3
+
+    # Seconds the cup summary stays on screen before the Cups menu opens.
+    @editable
+    var CupSummarySeconds<public>:int = 20
+
+    # Seconds counted down before every new stage.
+    @editable
+    var StartCountdownSeconds<public>:int = 5
+
+    # No legal ride gets near this speed (252 km/h): above it the bike was launched by a physics glitch.
+    MaxSaneBikeSpeedMps<private>:float = 70.0
+    # A bike without a rider further than this from its spawner was left behind (the start is 440 cm ahead of them).
+    StrayBikeDistanceCm<private>:float = 250.0
+    # Normal top speed of a bike without upgrades (km/h); the Engine upgrade raises it.
+    BaseTopSpeedKmh<private>:float = 68.0
+    # Off: the pad has no option to hide its effect, so these pushes left a yellow trail at normal speed.
+    EnginePushEnabled<private>:logic = false
+
     var<private> PlayerStates:[player]player_race_state = map{}
     var<private> LevelTimeBoards:[int][]level_leaderboard_entry = map{}
     var<private> LevelStuntBoards:[int][]level_leaderboard_entry = map{}
@@ -399,6 +483,9 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     var<private> IsArchetypeLocked:logic = false
     var<private> LockedArchetype:track_archetype = track_archetype.AlpineRidge
     var<private> ActivePackIdx:int = 0
+    # Cup and mode of the running stage inside every record key. Set when a stage is built, because browsing
+    # cups in the menu changes ActivePackIdx before the track does.
+    var<private> RecordKeyBase:int = MinRecordKey
     var<private> IsCustomShuffleActive:logic = false
     var<private> CustomShuffleCounter:int = 0
     var<private> CustomShuffleSeed:int = 101
@@ -421,6 +508,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         set IsArchetypeLocked = false
         set LockedArchetype = track_archetype.AlpineRidge
         set ActivePackIdx = 0
+        set RecordKeyBase = MinRecordKey
         set IsCustomShuffleActive = false
         set CustomShuffleCounter = 0
         set CustomShuffleSeed = 101
@@ -440,6 +528,8 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             set ActiveSubscriptions += array{TrkIn.PressedEvent.Subscribe(OnTrickInputPressed)}
         if (GarIn := GarageInput?):
             set ActiveSubscriptions += array{GarIn.PressedEvent.Subscribe(OnGarageInputPressed)}
+        if (HudIn := HudModeInput?):
+            set ActiveSubscriptions += array{HudIn.PressedEvent.Subscribe(OnHudModeInputPressed)}
 
         for (Idx -> CharDev : RiderShowcases):
             Binder := rider_showcase_binder{Manager := Self, RiderIdx := Idx}
@@ -477,7 +567,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             Anchor.Hide()
         if (CamDev := TrialsCamera?):
             CamDev.RemoveFromAll()
-        if (Radio := RadioMusic?):
+        for (Radio : GetMusicRadios()):
             Radio.Play()
         Sleep(0.4)
         ResolveVfxPowerups()
@@ -537,7 +627,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                                 ModeLabel,
                                 IsTrialsStage,
                                 DisplayTime,
-                                TrackData.StageParTimeSec,
+                                GetStageTargetSec(TrackData),
                                 State.HasStarted,
                                 State.Finished,
                                 State.FallCount,
@@ -569,9 +659,9 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         set ModeSwitchActive = false
         if (CamDev := TrialsCamera?):
             CamDev.RemoveFromAll()
-        if (Radio := RadioMusic?):
+        for (Radio : GetMusicRadios()):
             Radio.Stop()
-        for (TrackDev : MusicTrackPlayers):
+        for (TrackDev : MusicTrackPlayersMin + MusicTrackPlayers + MusicTrackPlayersMax):
             TrackDev.Stop()
         if (Fw := FinishFireworksVfx?):
             Fw.Disable()
@@ -823,12 +913,44 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             set State.ActiveRidingBikeKind = BikeKind
             set State.LastBikeSpawner = option{Spawner}
             set State.DismountedSince = -1.0
+            # Changing bikes by hand leaves the first one standing at the start: send it back to its place.
+            if (State.HasStarted = false and State.IsStabilizing = false):
+                spawn { SendStrayBikesHomeAsync() }
+            # A bike picked by hand at the paddock becomes the selected bike, like the riders do.
+            # Automatic mounts (IsStabilizing) and the locked Sport Bike trial do not change the choice.
+            Prof := State.Profile
+            CanSaveBike := if (BikeKind = 0 or Prof.SportBikeUnlocked?) { true } else { false }
+            if (CanSaveBike? and State.HasStarted = false and State.IsStabilizing = false and Prof.SelectedBikeKind <> BikeKind):
+                PickedProf := CloneProfile(
+                    Prof,
+                    Prof.Coins,
+                    Prof.TotalStagesCleared,
+                    Prof.HighestLevelCleared,
+                    Prof.SpeedLevel,
+                    Prof.TurboLevel,
+                    Prof.ControlLevel,
+                    Prof.TricksLevel,
+                    Prof.SportBikeUnlocked,
+                    BikeKind,
+                    Prof.SelectedRiderIdx,
+                    Prof.UseTeamUniform,
+                    Prof.SeenTutorialMask,
+                    Prof.LevelRecords
+                )
+                set State.Profile = PickedProf
+                SavePlayerProfile(P, PickedProf)
+                State.Hud.ShowToast(
+                    Tr(State.Hud.Lang, "MOTO EQUIPADA: {GetBikeDisplayName(BikeKind)}", "BIKE EQUIPPED: {GetBikeDisplayName(BikeKind)}"),
+                    Tr(State.Hud.Lang, "Tu moto preferida queda guardada para las siguientes etapas.", "Your favourite bike is saved for the next stages."),
+                    1,
+                    2.2
+                )
             HideNativeVitalsHud(P)
             ReassertTrialsCameraOnVehicleEnter(P, State)
             if (BikeKind = 1 and State.Profile.SportBikeUnlocked = false):
                 State.Hud.ShowToast(
                     Tr(State.Hud.Lang, "¡PRUEBA SPORT BIKE!", "TRY THE SPORT BIKE!"),
-                    Tr(State.Hud.Lang, "Máxima velocidad en asfalto + Salto [ESPACIO] + Nitro [Q / B·○] · Garaje [↓]", "Top asphalt speed + Jump [SPACE] + Alpine Nitro [Q / B·○] · Garage [↓]"),
+                    Tr(State.Hud.Lang, "Salto: [ESPACIO] · mando [A / ×]   —   Turbo: [Q] · mando [B / ○]", "Jump: [SPACE] · gamepad [A / ×]   —   Turbo: [Q] · gamepad [B / ○]"),
                     0,
                     3.2
                 )
@@ -851,7 +973,17 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 return
 
             IsMultiplayer := GetIsMultiplayerNow()
-            TurboMult := ComputeTurboMultiplier(State.Profile, IsMultiplayer)
+            CapKmh := ComputeTurboCapKmh(State.Profile, IsMultiplayer)
+            CapCm := IntToFloat(CapKmh) * 27.78
+            # Already at the Turbo cap: do not waste charge on a push that cannot help.
+            if (State.IsInVerticalLoop = false and State.RealSpeedCmPerSec >= CapCm):
+                State.Hud.ShowToast(
+                    Tr(State.Hud.Lang, "YA VAS A TOPE", "ALREADY AT TOP SPEED"),
+                    Tr(State.Hud.Lang, "Guarda el turbo para cuando pierdas velocidad", "Save the turbo for when you lose speed"),
+                    0,
+                    1.4
+                )
+                return
             TurboDur := ComputeTurboDuration(State.Profile)
             NowTime := GetSimulationElapsedTime()
 
@@ -863,23 +995,15 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             set State.TurboDrainPerSec = State.TurboChargePct / ActualDur
             set State.LastTurboPulseTime = NowTime
 
-            if (ModDev := TurboModulator?):
-                ModDev.ApplyMovementSpeed(P, movement_modulator_speed{
-                    SpeedMultiplier := TurboMult,
-                    Duration := ActualDur
-                })
-            if (State.IsInVerticalLoop = false, Booster := VehicleBooster?):
-                if (Char := P.GetFortCharacter[], Bike := Char.GetVehicle[]):
-                    if (State.ForwardSpeedCmPerSec < 2200.0):
-                        spawn { PushBikeWithPad(Booster, Bike, VehicleBoosterParkLeft) }
+            if (Booster := VehicleBooster?):
+                spawn { RunTurboPushAsync(P, State, Booster, CapCm) }
 
             PlaySfxForPlayer(P, NitroSfx)
             if (Aura := ResolvedNitroAuraVfx?):
                 Aura.Pickup(P)
 
-            PctBoost := if (B := Floor[(TurboMult - 1.0) * 100.0]) { B } else { 32 }
             State.Hud.ShowToast(
-                Tr(State.Hud.Lang, "¡TURBO NITRO ACTIVADO!  (+{PctBoost}%)", "TURBO NITRO ON!  (+{PctBoost}%)"),
+                Tr(State.Hud.Lang, "¡TURBO NITRO!  (hasta {CapKmh} km/h)", "TURBO NITRO!  (up to {CapKmh} km/h)"),
                 Tr(State.Hud.Lang, "Nivel Nitro {State.Profile.TurboLevel}/3  ·  ¡A fondo!", "Nitro level {State.Profile.TurboLevel}/3  ·  Full throttle!"),
                 3,
                 1.6
@@ -907,24 +1031,126 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                     set State.IsAirborne = true
                     set State.AirStartTime = NowTime
                     # Activate(P) only launches the seated character; the pad must touch the bike itself.
-                    spawn { PushBikeWithPad(JumpDev, Bike, SportJumpBoosterParkLeft) }
+                    # The pad replaces the bike speed: jump at the speed the bike already rides. A high minimum
+                    # threw a slow bike off the short Trials islands.
+                    JumpForward := if (State.RealSpeedCmPerSec > 300.0) { State.RealSpeedCmPerSec } else { 300.0 }
+                    set JumpDev.Speed = false
+                    set JumpDev.Impulse = option{movement_modulator_impulse{
+                        Impulse := vector3{Forward := JumpForward, Left := 0.0, Up := 950.0},
+                        ShouldApplyUpwardImpulseToProps := true,
+                        ShouldUseInstigatorForward := false
+                    }}
+                    set JumpDev.ResetDelay = 0.0
+                    spawn { RunSportJumpAsync(JumpDev, Bike, JumpForward * 0.05) }
+
+    # A stopped or slow bike often misses the pad, so the push is repeated (up to 3 times) until it takes off.
+    RunSportJumpAsync<private>(Pad:movement_modulator_device, Bike:fort_vehicle, LeadCm:float)<suspends>:void =
+        StartUp := Bike.GetGlobalTransform().Translation.Up
+        var Tries:int = 0
+        loop:
+            set Tries += 1
+            # Slow bikes: right under the bike first (measured: 60 cm ahead always missed). Fast ones: ahead first.
+            IsSlow := if (LeadCm < 60.0) { true } else { false }
+            IsFirst := if (Tries = 1) { true } else { false }
+            TryLead := if (IsSlow = IsFirst) { 0.0 } else { LeadCm }
+            PushBikeWithPad(Pad, Bike, SportJumpBoosterParkLeft, TryLead)
+            RiseCm := Bike.GetGlobalTransform().Translation.Up - StartUp
+            HasJumped := if (Bike.IsInAir[]) { true } else if (RiseCm > 20.0) { true } else { false }
+            if (HasJumped? or Tries >= 3):
+                break
+            Sleep(0.05)
+
+    # Clears a jump in progress and its pending tricks, so a fall or a respawn never scores as a flight.
+    ResetAirState<private>(State:player_race_state):void =
+        if (State.IsAirborne? or State.PendingComboCount > 0):
+            State.Hud.UpdateTrickCombo(false, 0, "", 0)
+        set State.IsAirborne = false
+        set State.LandingSince = -1.0
+        set State.PendingComboCount = 0
+        set State.PendingComboPoints = 0
+        set State.LastTrickName = ""
+        if (State.IsInSkiJumpFlight?):
+            set State.IsInSkiJumpFlight = false
+            State.Hud.UpdateSkiJumpMeter(false, "", 0, 0)
+
+    ShowTricksLost<private>(State:player_race_state):void =
+        State.Hud.ShowToast(
+            Tr(State.Hud.Lang, "TRUCOS PERDIDOS", "TRICKS LOST"),
+            Tr(State.Hud.Lang, "Aterriza de pie y dentro de la pista para puntuar", "Land upright and on the track to score"),
+            2,
+            1.8
+        )
+
+    # True when the position is over the main or the alternative route, not beside or below it.
+    IsOverTrack<private>(Pos:vector3, TrackData:generated_track_data)<reads>:logic =
+        for (Route : array{TrackData.ControlPoints, TrackData.ForkControlPoints}):
+            for (Idx -> A : Route, B := Route[Idx + 1]):
+                # Distance to the closest point of the span, so it also works where the road turns back (spiral).
+                SpanF := B.Position.Forward - A.Position.Forward
+                SpanL := B.Position.Left - A.Position.Left
+                SpanSq := SpanF * SpanF + SpanL * SpanL
+                if (SpanSq > 1.0):
+                    Frac := ClampFloat(((Pos.Forward - A.Position.Forward) * SpanF + (Pos.Left - A.Position.Left) * SpanL) / SpanSq, 0.0, 1.0)
+                    OffF := Pos.Forward - LerpFloat(A.Position.Forward, B.Position.Forward, Frac)
+                    OffL := Pos.Left - LerpFloat(A.Position.Left, B.Position.Left, Frac)
+                    DeckHeight := LerpFloat(A.Position.Up, B.Position.Up, Frac)
+                    MaxOff := A.WidthCm * 0.5 + 250.0
+                    if (OffF * OffF + OffL * OffL <= MaxOff * MaxOff, Pos.Up >= DeckHeight - 200.0):
+                        return true
+        false
+
+    # Trials brake assist: while the trick button (L2 / LT / right click) is held on the ground, slows the bike
+    # quickly. The native brake is too soft for short islands and has no setting in Verse.
+    RunTrialsBrakeAsync<private>(Agent:agent, Player:player, State:player_race_state, BrakeButton:input_trigger_device, Pad:movement_modulator_device)<suspends>:void =
+        set State.IsTrialsBraking = true
+        loop:
+            if (State.IsTurboActive? or State.IsStabilizing? or State.IsInVerticalLoop? or State.Finished? or State.Garage.IsOpen?):
+                break
+            if (not BrakeButton.IsHeld[Agent]):
+                break
+            if (Char := Player.GetFortCharacter[], Bike := Char.GetVehicle[]):
+                StartPos := Bike.GetGlobalTransform().Translation
+                StartTime := GetSimulationElapsedTime()
+                Sleep(0.06)
+                Elapsed := GetSimulationElapsedTime() - StartTime
+                NowXform := Bike.GetGlobalTransform()
+                Ahead := NowXform.Rotation.GetForwardAxis()
+                # Signed speed: a bike already going backwards must not be pushed forward.
+                MovedCm := (NowXform.Translation.Forward - StartPos.Forward) * Ahead.Forward + (NowXform.Translation.Left - StartPos.Left) * Ahead.Left + (NowXform.Translation.Up - StartPos.Up) * Ahead.Up
+                SpeedCm := if (Elapsed > 0.02) { MovedCm / Elapsed } else { 0.0 }
+                CanBrake := if (SpeedCm > 300.0, SpeedCm < 6000.0, IsBoosterBusy = false, not Bike.IsInAir[]) { true } else { false }
+                if (CanBrake?):
+                    set IsBoosterBusy = true
+                    ConfigureSpeedPad(Pad, SpeedCm * 0.55)
+                    PushBikeWithPad(Pad, Bike, VehicleBoosterParkLeft, SpeedCm * 0.05)
+                    set IsBoosterBusy = false
+            else:
+                break
+        set State.IsTrialsBraking = false
 
     OnTrickInputPressed<private>(Agent:agent):void =
         if (P := player[Agent], State := PlayerStates[P]):
             if (ShouldLockPlayerControls(State)? or State.Garage.IsOpen? or State.Title.IsOpen? or State.Finished? or State.IsStabilizing?):
                 return
+            if:
+                State.IsTrialsBraking = false
+                BrakeTrackGen := Entity.GetComponent[track_generator_component]
+                BrakeTrackGen.GetTrackData().Archetype = track_archetype.AlpineTrials
+                BrakeInput := TrickInput?
+                BrakePad := VehicleBooster?
+            then:
+                spawn { RunTrialsBrakeAsync(Agent, P, State, BrakeInput, BrakePad) }
             NowTime := GetSimulationElapsedTime()
-            if (NowTime - State.LastTrickTime < 0.35):
+            if (NowTime - State.LastTrickTime < TrickSpacingSec):
+                return
+            # Tricks only count on a bike (jumping on foot used to give endless points).
+            if (IsPlayerRidingVehicle(P) = false):
                 return
 
             var CanPerformTrick:logic = if (State.IsAirborne? or State.IsInSkiJumpFlight?) { true } else { false }
             if (CanPerformTrick = false):
-                if (Char := P.GetFortCharacter[]):
-                    if (Bike := Char.GetVehicle[]):
-                        if (Bike.IsInAir[]):
-                            set CanPerformTrick = true
-                    else if (Char.IsInAir[]):
-                        set CanPerformTrick = true
+                if (Char := P.GetFortCharacter[], Bike := Char.GetVehicle[], Bike.IsInAir[]):
+                    set CanPerformTrick = true
 
             if (CanPerformTrick = false):
                 return
@@ -933,9 +1159,18 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 set State.IsAirborne = true
                 set State.AirStartTime = NowTime
 
-            UnlockedCount := GetUnlockedTrickCount(State.Profile.TricksLevel)
-            TrickIdx := if (M := Mod[State.NextTrickCycleIdx, UnlockedCount]) { M } else { 0 }
-            set State.NextTrickCycleIdx += 1
+            # A bump is not a jump, a drop right after a respawn is not either, and falling off the track gives nothing.
+            AirSec := NowTime - State.AirStartTime
+            if (State.LandingSince >= 0.0 or AirSec < MinTrickAirSec or State.AirStartTime - State.LastRespawnTime < 1.0):
+                return
+            if (TrackGen := Entity.GetComponent[track_generator_component], Char := P.GetFortCharacter[], Bike := Char.GetVehicle[]):
+                if (IsOverTrack(Bike.GetGlobalTransform().Translation, TrackGen.GetTrackData()) = false):
+                    return
+
+            # The trick depends on the flight: harder ones need more time in the air (and the Stunt kit).
+            AirTier := if (AirSec < 0.8) { 0 } else if (AirSec < 1.3) { 1 } else if (AirSec < 1.8) { 2 } else if (AirSec < 2.4) { 3 } else { 4 }
+            MaxUnlockedIdx := GetUnlockedTrickCount(State.Profile.TricksLevel) - 1
+            TrickIdx := if (AirTier > MaxUnlockedIdx) { MaxUnlockedIdx } else { AirTier }
             set State.LastTrickTime = NowTime
 
             TrickData := GetTrickInfo(TrickIdx)
@@ -1004,6 +1239,22 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         else:
             BasePackSeed
 
+    # Cup of the running stage (TrackPackCount = Freestyle), whatever cup the menu is showing.
+    GetRunningCupIdx<private>()<reads>:int =
+        if (Q := Quotient[RecordKeyBase, MinRecordKey]) { Q - 1 } else { 0 }
+
+    GetRunningCupLabel<private>(LangIdx:int)<reads>:string =
+        CupIdx := GetRunningCupIdx()
+        if (CupIdx >= TrackPackCount) { Tr(LangIdx, "CIRCUITO LIBRE", "FREESTYLE") } else { GetTrackPackName(LangIdx, CupIdx) }
+
+    # Target time that decides the medals: the time of the track, shortened by cup and level.
+    GetStageTargetSec<private>(TrackData:generated_track_data)<reads>:float =
+        TrackData.StageParTimeSec * GetMedalTimeFactor(GetRunningCupIdx(), TrackData.DifficultyLevel)
+
+    # A cup (Arcade Mix) ends after its nine styles. A single mode goes on without end.
+    IsCupFinalLevel<private>(StageLevel:int)<reads>:logic =
+        if (IsArchetypeLocked = false and StageLevel >= ArchetypeCount) { true } else { false }
+
     # Human-friendly cup/pack label for HUD & Garage header (never mentions "seed").
     GetActivePackHudLabel<private>(LangIdx:int)<reads>:string =
         if (IsCustomShuffleActive?):
@@ -1011,13 +1262,18 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         else:
             GetTrackPackName(LangIdx, ActivePackIdx)
 
+    # "Arcade Mix · Copa ..." label of the records now in use (cup and mode of the running stage).
+    GetRecordScopeLabel<private>(LangIdx:int)<reads>:string =
+        ModeLabel := if (IsArchetypeLocked?) { TranslateArchetypeName(LangIdx, GetArchetypeCatalogName(GetArchetypeIndex(LockedArchetype))) } else { "ARCADE MIX" }
+        "{ModeLabel}  ·  {GetRunningCupLabel(LangIdx)}"
+
     # Picks a level that actually has a personal record when first opening the Records tab,
     # while still letting the player browse any level freely with < NV / NV >.
     ResolveInitialRecordsLevel<private>(Profile:alpine_player_profile, FallbackLevel:int)<transacts>:int =
-        if (FindLevelRecord(Profile, FallbackLevel)?):
+        if (FindLevelRecord(Profile, RecordKeyBase + FallbackLevel)?):
             FallbackLevel
         else:
-            BestRecLv := FindHighestRecordedLevel(Profile)
+            BestRecLv := FindHighestRecordedLevel(Profile, RecordKeyBase)
             if (BestRecLv > 0) { BestRecLv } else { FallbackLevel }
 
     HandleGarageTabSwitch<override>(Player:player, NewTabIdx:int, BoardLevel:int):void =
@@ -1043,7 +1299,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                     AssignPreferredBikeIfAtOrigin(Player, State)
                     State.Hud.ShowToast(
                         Tr(State.Hud.Lang, "ARCADE MIX ACTIVO  ·  NIVEL 1", "ARCADE MIX ON  ·  LEVEL 1"),
-                        Tr(State.Hud.Lang, "Sube a la moto y cruza SALIDA para iniciar el campeonato (8 arquetipos)", "Get on the bike and cross START to begin the championship (8 stage styles)"),
+                        Tr(State.Hud.Lang, "Sube a la moto y cruza SALIDA para iniciar la copa (9 etapas)", "Get on the bike and cross START to begin the cup (9 stages)"),
                         1,
                         3.2
                     )
@@ -1170,7 +1426,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     HandleQuickRespawnCheckpoint<override>(Player:player):void =
         if (State := PlayerStates[Player]):
             CloseGarageForPlayer(State)
-            if (State.Finished? or StageTransitionActive? or ModeSwitchActive?):
+            if (State.Finished? or State.IsCountdown? or StageTransitionActive? or ModeSwitchActive?):
                 return
             if:
                 TrackGen := Entity.GetComponent[track_generator_component]
@@ -1203,7 +1459,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 OriginPos := vector3{Forward := 640.0, Left := ComputeOriginSlotLeft(State.SlotIndex), Up := 1595.0}
                 OriginRot := MakeHorizontalDirectionRotation(vector3{Forward := 1.0, Left := 0.0, Up := 0.0})
                 set State.IsStabilizing = true
-                spawn { StabilizeRespawnPose(Player, Char, State, OriginPos, OriginRot, 4, true, true) }
+                spawn { StabilizeRespawnPose(Player, Char, State, OriginPos, OriginRot, OriginExitSpeedCm, true, true) }
                 State.Hud.ShowToast(
                     Tr(State.Hud.Lang, "ETAPA REINICIADA  ·  0 FALLOS", "STAGE RESTARTED  ·  0 FAULTS"),
                     Tr(State.Hud.Lang, "Cronómetro a cero · ¡a por la Medalla Platino!", "Timer reset · go for the Platinum Medal!"),
@@ -1221,6 +1477,8 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     )<suspends>:void =
         set IsArchetypeLocked = LockMode
         set LockedArchetype = ChosenArch
+        RecordCupIdx := if (IsCustomShuffleActive?) { TrackPackCount } else { ActivePackIdx }
+        set RecordKeyBase = MakeRecordKeyBase(RecordCupIdx, LockMode, GetArchetypeIndex(ChosenArch))
 
         for (P -> St : PlayerStates):
             ForceStopTrialsSideCamera(P, St)
@@ -1233,7 +1491,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 2.4
             )
 
-        TrackGen.RebuildTrackWithMode(NewSeed, TargetLevel, LockMode, ChosenArch)
+        TrackGen.RebuildTrackWithMode(NewSeed, TargetLevel, LockMode, ChosenArch, GetRunningCupIdx())
         NewTrack := TrackGen.GetTrackData()
         set ActiveStageLevel = NewTrack.DifficultyLevel
         set ActiveSurfaceType = NewTrack.SurfaceType
@@ -1245,21 +1503,23 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         IsTrialsNow := if (NewTrack.Archetype = track_archetype.AlpineTrials) { true } else { false }
         Players := Playspace.GetPlayers()
         IsMultiNow := if (Players.Length > 1) { true } else { false }
+        SendStrayBikesHome()
         var SlotIdx:int = 0
         for (P : Players):
             if (State := PlayerStates[P]):
                 ForceStopTrialsSideCamera(P, State)
                 State.ResetForNewStage()
-                if (Rec := FindLevelRecord(State.Profile, TargetLevel)?):
+                set State.CupResults = array{}
+                if (Rec := FindLevelRecord(State.Profile, RecordKeyBase + TargetLevel)?):
                     set State.BestStageTime = Rec.BestTimeSec
                 else:
                     set State.BestStageTime = 0.0
                 RefreshPlayerObjectivePulse(P, State, NewTrack)
                 if (IsTrialsNow?):
                     TrialsSub := if (IsMultiNow?):
-                        Tr(State.Hud.Lang, "Multijugador: cámara 3.ª persona activa · ¡0 fallos = Platino!", "Multiplayer: 3rd-person camera active · 0 faults = Platinum!")
+                        Tr(State.Hud.Lang, "Multijugador: cámara 3.ª persona activa · 0 fallos = Oro, y a tiempo, Platino", "Multiplayer: 3rd-person camera active · 0 faults = Gold, and in time, Platinum")
                     else:
-                        Tr(State.Hud.Lang, "Sube a la moto y avanza por la SALIDA para activar la cámara 2.5D · 0 fallos = Platino", "Get on the bike and ride through START to switch to the 2.5D camera · 0 faults = Platinum")
+                        Tr(State.Hud.Lang, "Sube a la moto y avanza por la SALIDA para activar la cámara 2.5D · 0 fallos = Oro", "Get on the bike and ride through START to switch to the 2.5D camera · 0 faults = Gold")
                     State.Hud.ShowToast(
                         Tr(State.Hud.Lang, "TRIALS ALPINO 2.5D", "ALPINE TRIALS 2.5D"),
                         TrialsSub,
@@ -1282,9 +1542,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 OriginRot := MakeHorizontalDirectionRotation(vector3{Forward := 1.0, Left := 0.0, Up := 0.0})
                 if (State := PlayerStates[P]):
                     if (ShouldLockPlayerControls(State) = false):
-                        AssignPreferredBikeIfAtOrigin(P, State)
-                        set State.IsStabilizing = true
-                        spawn { StabilizeRespawnPose(P, Char, State, OriginPos, OriginRot, 4, true, false) }
+                        spawn { RunStartCountdownAsync(P, State, OriginPos, OriginRot) }
                 else:
                     TryTeleportBikeOrChar(Char, OriginPos, OriginRot)
             set SlotIdx += 1
@@ -1344,14 +1602,14 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             if (StatKind = 0):
                 State.Hud.ShowUnlockTutorial(
                     Tr(L, "¡MOTOR ALPINO NV {NewSpeed} INSTALADO!", "ALPINE ENGINE LV {NewSpeed} INSTALLED!"),
-                    Tr(L, "VELOCIDAD PUNTA +{NewSpeed * 5}% AUTOMÁTICA EN TODAS LAS ETAPAS", "TOP SPEED +{NewSpeed * 5}% ON EVERY STAGE"),
+                    Tr(L, "VELOCIDAD MÁXIMA DEL TURBO: +{NewSpeed * 2} KM/H", "TURBO TOP SPEED: +{NewSpeed * 2} KM/H"),
                     Tr(L, "En Multijugador se aplica equilibrio competitivo para carreras justas.", "In multiplayer a balance cap keeps races fair."),
                     4.2
                 )
             else if (StatKind = 1):
                 State.Hud.ShowUnlockTutorial(
                     Tr(L, "¡TURBO NITRO NV {NewTurbo} INSTALADO!", "TURBO NITRO LV {NewTurbo} INSTALLED!"),
-                    Tr(L, "PULSA [B / Q] CON >=25% PARA ACTIVAR EL EMPUJE NITRO", "PRESS [B / Q] WITH >=25% TO FIRE THE NITRO PUSH"),
+                    Tr(L, "PULSA [Q] · MANDO [B / ○] CON 25% O MÁS DE CARGA", "PRESS [Q] · GAMEPAD [B / ○] WITH 25% CHARGE OR MORE"),
                     Tr(L, "Se recarga al conducir, cruzar arcos (+28%) y aterrizar acrobacias.", "Recharges while riding, through gates (+28%) and by landing stunts."),
                     4.4
                 )
@@ -1414,10 +1672,12 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 else:
                     CloseGarageForPlayer(State)
                     AssignPreferredBikeIfAtOrigin(Player, State)
+                    if (State.HasStarted = false and ShouldLockPlayerControls(State) = false):
+                        spawn { FinishBikeSwapAsync(Player, State) }
                     State.Hud.ShowUnlockTutorial(
                         Tr(State.Hud.Lang, "¡SPORT BIKE DESBLOQUEADA Y EQUIPADA!", "SPORT BIKE UNLOCKED AND EQUIPPED!"),
-                        Tr(State.Hud.Lang, "USA [ESPACIO / A] PARA SALTAR Y [Q / B·○] PARA NITRO ALPINO", "USE [SPACE / A] TO JUMP AND [Q / B·○] FOR ALPINE NITRO"),
-                        Tr(State.Hud.Lang, "Velocidad extrema en Asfalto y Grand Prix Alpino. Cambia de moto en [B].", "Extreme speed on Asphalt and Alpine Grand Prix. Switch bikes in [B]."),
+                        Tr(State.Hud.Lang, "SALTO: [ESPACIO] · MANDO [A / ×]   —   TURBO: [Q] · MANDO [B / ○]", "JUMP: [SPACE] · GAMEPAD [A / ×]   —   TURBO: [Q] · GAMEPAD [B / ○]"),
+                        Tr(State.Hud.Lang, "Velocidad extrema en Asfalto y Grand Prix Alpino. Cambia de moto en el menú: [B] · mando [↓].", "Extreme speed on Asphalt and Alpine Grand Prix. Switch bikes in the menu: [B] · gamepad [↓]."),
                         5.0
                     )
                 return
@@ -1443,12 +1703,23 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 set State.ActiveRidingBikeKind = BikeKind
             SavePlayerProfile(Player, UpdatedProf)
             AssignPreferredBikeIfAtOrigin(Player, State)
-            State.Hud.ShowToast(
-                Tr(State.Hud.Lang, "MOTO EQUIPADA: {GetBikeDisplayName(BikeKind)}", "BIKE EQUIPPED: {GetBikeDisplayName(BikeKind)}"),
-                Tr(State.Hud.Lang, "Tu moto preferida queda guardada para las siguientes etapas.", "Your favourite bike is saved for the next stages."),
-                1,
-                2.2
-            )
+            if (State.HasStarted = false and ShouldLockPlayerControls(State) = false):
+                spawn { FinishBikeSwapAsync(Player, State) }
+            if (State.HasStarted? and State.ActiveRidingBikeKind <> BikeKind):
+                # Mid-race the bike under the rider does not change: say when it will.
+                State.Hud.ShowToast(
+                    Tr(State.Hud.Lang, "{GetBikeDisplayName(BikeKind)}: EN LA PRÓXIMA ETAPA", "{GetBikeDisplayName(BikeKind)}: NEXT STAGE"),
+                    Tr(State.Hud.Lang, "¿La quieres ya? Pulsa REINICIAR ETAPA en este menú.", "Want it now? Press RESTART STAGE in this menu."),
+                    0,
+                    3.6
+                )
+            else:
+                State.Hud.ShowToast(
+                    Tr(State.Hud.Lang, "MOTO EQUIPADA: {GetBikeDisplayName(BikeKind)}", "BIKE EQUIPPED: {GetBikeDisplayName(BikeKind)}"),
+                    Tr(State.Hud.Lang, "Tu moto preferida queda guardada para las siguientes etapas.", "Your favourite bike is saved for the next stages."),
+                    1,
+                    2.2
+                )
             OpenGarageForPlayer(Player, State, 0, State.Garage.ViewingLevel)
 
     HandleGarageRiderPick<override>(Player:player, RiderIdx:int):void =
@@ -1521,7 +1792,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     # True while the player is in the front-end Title Screen flow (startup lock, Title Screen,
     # or Garage/Riders/Records opened from the Title Screen). Controls must only answer to the menu.
     ShouldLockPlayerControls<private>(State:player_race_state)<reads>:logic =
-        if (State.Title.IsOpen? or State.HasOpenedStartModeMenu = false or (State.Garage.IsOpen? and State.ReturnToTitleOnClose?)):
+        if (State.IsCountdown? or State.Title.IsOpen? or State.HasOpenedStartModeMenu = false or (State.Garage.IsOpen? and State.ReturnToTitleOnClose?)):
             true
         else:
             false
@@ -1536,7 +1807,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                     set DidDismount = true
             Char.PutInStasis(stasis_args{
                 AllowTurning := false,
-                AllowFalling := false,
+                AllowFalling := State.IsCountdown, # lands on the deck after the teleport to the Origin
                 AllowEmotes := false
             })
             set State.IsCharInStasis = true
@@ -1586,6 +1857,10 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         State.Title.Close()
         UnlockPlayerFromMenu(State.OwnerPlayer, State)
         State.Hud.SetHudVisible(true)
+        if (State.IsFirstSongConfirmed = false):
+            set State.IsFirstSongConfirmed = true
+            set State.ActivePlayingTrackIdx = -1
+            SyncMusicForPlayer(State.OwnerPlayer, State.MusicOn)
 
     HandleTitlePlayArcade<override>(Player:player):void =
         if (State := PlayerStates[Player]):
@@ -1608,7 +1883,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             else:
                 HandleModeSelectArcadeMix(Player)
 
-    # Phase 5.2/5.3 gallery: card 0 = Arcade Mix, cards 1..8 = archetype catalog index 0..7.
+    # Phase 5.2/5.3 gallery: card 0 = Arcade Mix, cards 1..9 = archetype catalog index 0..8.
     HandleTitlePlayMode<override>(Player:player, CardIdx:int):void =
         if (CardIdx <= 0):
             HandleTitlePlayArcade(Player)
@@ -1697,10 +1972,14 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             set State.Hud.Lang = if (LangIdx = 1) { 1 } else { 0 }
             OpenTitleForPlayer(Player, State, State.Title.CurrentView)
 
+    # The radios of the three volumes that are connected.
+    GetMusicRadios<private>()<reads>:[]radio_device =
+        for (MaybeRadio : array{RadioMusicMin, RadioMusic, RadioMusicMax}, Radio := MaybeRadio?) { Radio }
+
     StopAllMusicForPlayer<private>(Player:player):void =
-        if (Radio := RadioMusic?):
+        for (Radio : GetMusicRadios()):
             Radio.Unregister(Player)
-        for (TrackDev : MusicTrackPlayers):
+        for (TrackDev : MusicTrackPlayersMin + MusicTrackPlayers + MusicTrackPlayersMax):
             TrackDev.Stop(Player)
 
     SyncMusicForPlayer<private>(Player:player, EnableMusic:logic):void =
@@ -1715,13 +1994,31 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 return
             StopAllMusicForPlayer(Player)
             DevIdx := GetMusicTrackAudioDeviceIdx(TargetIdx)
+            LevelRadio := if (State.MusicLevel = 1) { RadioMusicMin } else if (State.MusicLevel = 3) { RadioMusicMax } else { RadioMusic }
+            LevelPlayers := if (State.MusicLevel = 1) { MusicTrackPlayersMin } else if (State.MusicLevel = 3) { MusicTrackPlayersMax } else { MusicTrackPlayers }
             if (DevIdx = -1):
-                if (Radio := RadioMusic?):
+                if (Radio := LevelRadio?):
                     Radio.Register(Player)
                     Radio.Play()
-            else if (TrackDev := MusicTrackPlayers[DevIdx]):
+            else if (TrackDev := LevelPlayers[DevIdx]):
                 TrackDev.Play(Player)
             set State.ActivePlayingTrackIdx = TargetIdx
+
+    # The players' songs sound at their character, so a song started before the character exists is silent.
+    StartMusicWhenReadyAsync<private>(Player:player)<suspends>:void =
+        var IsReady:logic = false
+        var WaitedSec:float = 0.0
+        loop:
+            if (IsReady? or WaitedSec >= 30.0 or not IsRaceActive?):
+                break
+            if (Char := Player.GetFortCharacter[], Char.IsActive[]):
+                set IsReady = true
+            else:
+                Sleep(0.25)
+                set WaitedSec += 0.25
+        Sleep(1.0)
+        if (IsRaceActive?, State := PlayerStates[Player], State.ActivePlayingTrackIdx = -1):
+            SyncMusicForPlayer(Player, State.MusicOn)
 
     HandleTitleSelectMusic<override>(Player:player, TrackIdx:int):void =
         if (State := PlayerStates[Player]):
@@ -1754,23 +2051,41 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             set State.Garage.MusicOn = true
             SavePlayerAudioPref(Player, true, State.SfxOn)
             set State.ActivePlayingTrackIdx = -1
+            set State.IsFirstSongConfirmed = true
             SyncMusicForPlayer(Player, true)
             OpenTitleForPlayer(Player, State, 4)
 
-    PlaySfxForPlayer<private>(Player:player, MaybeSfx:?audio_player_device):void =
-        if (State := PlayerStates[Player], State.SfxOn?, Sfx := MaybeSfx?):
-            Sfx.Play(Player)
+    PlaySfxForPlayer<private>(Player:player, SfxIdx:int):void =
+        if (State := PlayerStates[Player], State.SfxOn?):
+            LevelPlayers := if (State.SfxLevel = 1) { SfxPlayersMin } else if (State.SfxLevel = 3) { SfxPlayersMax } else { SfxPlayersMed }
+            if (Sfx := LevelPlayers[SfxIdx]):
+                Sfx.Play(Player)
 
+    # OFF -> MIN -> MED -> MAX -> OFF. Each volume is another device, so the song starts again.
     ToggleMusicForPlayer<private>(Player:player, State:player_race_state):void =
-        NewVal := if (State.MusicOn?) { false } else { true }
+        NewLevel := GetNextVolumeLevel(State.MusicOn, State.MusicLevel)
+        NewVal := if (NewLevel > 0) { true } else { false }
+        if (NewLevel > 0):
+            set State.MusicLevel = NewLevel
+            set State.Title.MusicLevel = NewLevel
+            set State.Garage.MusicLevel = NewLevel
+            SavePlayerVolumeLevels(Player, State.MusicLevel, State.SfxLevel)
         set State.MusicOn = NewVal
         set State.Title.MusicOn = NewVal
         set State.Garage.MusicOn = NewVal
         SavePlayerAudioPref(Player, State.MusicOn, State.SfxOn)
+        set State.IsFirstSongConfirmed = true
+        set State.ActivePlayingTrackIdx = -1
         SyncMusicForPlayer(Player, NewVal)
 
     ToggleSfxForPlayer<private>(Player:player, State:player_race_state):void =
-        NewVal := if (State.SfxOn?) { false } else { true }
+        NewLevel := GetNextVolumeLevel(State.SfxOn, State.SfxLevel)
+        NewVal := if (NewLevel > 0) { true } else { false }
+        if (NewLevel > 0):
+            set State.SfxLevel = NewLevel
+            set State.Title.SfxLevel = NewLevel
+            set State.Garage.SfxLevel = NewLevel
+            SavePlayerVolumeLevels(Player, State.MusicLevel, State.SfxLevel)
         set State.SfxOn = NewVal
         set State.Title.SfxOn = NewVal
         set State.Garage.SfxOn = NewVal
@@ -1797,6 +2112,31 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         if (State := PlayerStates[Player]):
             ToggleSfxForPlayer(Player, State)
             OpenGarageForPlayer(Player, State, State.Garage.CurrentTab, State.Garage.ViewingLevel)
+
+    # Minimal -> Normal -> Full -> Minimal, saved per player.
+    CycleHudMode<private>(Player:player, State:player_race_state):void =
+        CurrentMode := GetPlayerHudMode(Player)
+        NewMode := if (CurrentMode >= 2) { 0 } else { CurrentMode + 1 }
+        SavePlayerHudMode(Player, NewMode)
+        State.Hud.SetHudMode(NewMode)
+
+    HandleGarageCycleHud<override>(Player:player):void =
+        if (State := PlayerStates[Player]):
+            CycleHudMode(Player, State)
+            OpenGarageForPlayer(Player, State, State.Garage.CurrentTab, State.Garage.ViewingLevel)
+
+    OnHudModeInputPressed<private>(Agent:agent):void =
+        if (P := player[Agent], State := PlayerStates[P]):
+            if (State.Garage.IsOpen? or State.Title.IsOpen?):
+                return
+            CycleHudMode(P, State)
+            ModeName := GetHudModeName(State.Hud.Lang, GetPlayerHudMode(P))
+            State.Hud.ShowToast(
+                "HUD: {ModeName}",
+                Tr(State.Hud.Lang, "También se cambia en el menú", "You can also change it in the menu"),
+                0,
+                1.4
+            )
 
     HandleTitleExit<override>(Player:player):void =
         if (State := PlayerStates[Player]):
@@ -1860,14 +2200,17 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         TabIdx:int,
         BoardLevel:int
     ):void =
-        TimeBoard := if (TB := LevelTimeBoards[BoardLevel]) { TB } else { array{} }
-        StuntBoard := if (SB := LevelStuntBoards[BoardLevel]) { SB } else { array{} }
+        TimeBoard := if (TB := LevelTimeBoards[RecordKeyBase + BoardLevel]) { TB } else { array{} }
+        StuntBoard := if (SB := LevelStuntBoards[RecordKeyBase + BoardLevel]) { SB } else { array{} }
         IsMultiplayer := GetIsMultiplayerNow()
         ActiveArchIdx := GetArchetypeIndex(ActiveArchetype)
         State.Hud.SetHudVisible(false)
         set State.Garage.Lang = GetPlayerLanguage(Player)
         set State.Garage.MusicOn = State.MusicOn
         set State.Garage.SfxOn = State.SfxOn
+        set State.Garage.HudMode = GetPlayerHudMode(Player)
+        set State.Garage.RecordKeyBase = RecordKeyBase
+        set State.Garage.RecordScopeLabel = GetRecordScopeLabel(State.Garage.Lang)
         State.Garage.OpenOrRefresh(
             State.Profile,
             TabIdx,
@@ -1934,6 +2277,15 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         DesiredKind := if (State.Profile.SelectedBikeKind = 1 and State.Profile.SportBikeUnlocked?) { 1 } else { 0 }
         if (IsPlayerRidingVehicle(Player)? and State.ActiveRidingBikeKind = DesiredKind):
             return
+        # AssignDriver does nothing for a rider already seated on another bike: get off first.
+        if (IsPlayerRidingVehicle(Player)?):
+            ParkRiddenBike(Player)
+            # Changing seats in the same tick leaves the rider and the bike out of sync, so the caller mounts
+            # the new bike a moment later (StabilizeRespawnPose or FinishBikeSwapAsync).
+            NewPool := if (DesiredKind = 1) { SportBikeSpawners } else { DirtBikeSpawners }
+            if (NewSp := NewPool[GetBikeSlotIndex(State.SlotIndex, NewPool.Length)]):
+                set State.LastBikeSpawner = option{NewSp}
+            return
         if (DesiredKind = 1):
             SportIdx := GetBikeSlotIndex(State.SlotIndex, SportBikeSpawners.Length)
             if (Sp := SportBikeSpawners[SportIdx]):
@@ -1944,6 +2296,103 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             if (Sp := DirtBikeSpawners[DirtIdx]):
                 set State.LastBikeSpawner = option{Sp}
                 Sp.AssignDriver(Player)
+
+    # Takes the rider off the bike and sends it back to its spawner: with the throttle held it would
+    # run away without a rider.
+    ParkRiddenBike<private>(Player:player):void =
+        if (Char := Player.GetFortCharacter[], OldBike := Char.GetVehicle[]):
+            if (OldBike.RemoveAgent[Player]) {}
+            for (OldSp : SportBikeSpawners, V := OldSp.Vehicle?, V = OldBike):
+                OldSp.RespawnVehicle()
+            for (OldSp : DirtBikeSpawners, V := OldSp.Vehicle?, V = OldBike):
+                OldSp.RespawnVehicle()
+
+    # Sends back to its spawner every bike left without a rider away from it. Ridden bikes are not touched.
+    SendStrayBikesHome<private>():void =
+        for (Sp : SportBikeSpawners):
+            SendBikeHomeIfStray(Sp)
+        for (Sp : DirtBikeSpawners):
+            SendBikeHomeIfStray(Sp)
+
+    SendBikeHomeIfStray<private>(Sp:vehicle_spawner_device):void =
+        if:
+            Bike := Sp.Vehicle?
+            Bike.GetOccupants().Length = 0
+            HomePos := Sp.GetTransform().Translation
+            BikePos := Bike.GetTransform().Translation
+            OffX := BikePos.X - HomePos.X
+            OffY := BikePos.Y - HomePos.Y
+            OffX * OffX + OffY * OffY > StrayBikeDistanceCm * StrayBikeDistanceCm
+        then:
+            Sp.RespawnVehicle()
+
+    # Waits a moment so the rider already counts as seated on the new bike.
+    SendStrayBikesHomeAsync<private>()<suspends>:void =
+        Sleep(0.6)
+        if (IsRaceActive? and StageTransitionActive = false and ModeSwitchActive = false):
+            SendStrayBikesHome()
+
+    # Calm start of a new stage: the rider waits on foot at the Origin with locked controls, reads the stage
+    # name, sees the countdown and gets on the bike on the last second.
+    RunStartCountdownAsync<private>(Player:player, State:player_race_state, OriginPos:vector3, OriginRot:rotation)<suspends>:void =
+        set State.CountdownRunId += 1
+        MyRun := State.CountdownRunId
+        set State.IsCountdown = true
+        set State.IsStabilizing = true
+        ParkRiddenBike(Player)
+        LockPlayerForMenu(Player, State, false)
+        # Two teleports: the second one corrects a rider who kept sliding after getting off at full speed.
+        for (Step := 0..1):
+            Sleep(0.25)
+            if (State.CountdownRunId = MyRun, Char := Player.GetFortCharacter[]):
+                if (Char.TeleportTo[OriginPos, OriginRot]) {}
+        Sleep(1.4)
+
+        var Remaining:int = StartCountdownSeconds
+        loop:
+            if (IsRaceActive = false or State.CountdownRunId <> MyRun or Remaining <= 0):
+                break
+            State.Hud.ShowToast(
+                "{Remaining}",
+                Tr(State.Hud.Lang, "¿Otra moto o piloto? Tras el ¡YA!, bájate y ve atrás: el crono espera", "Another bike or rider? After GO!, get off and walk back: the clock waits"),
+                3,
+                1.2
+            )
+            if (Remaining = 1):
+                break
+            Sleep(1.0)
+            set Remaining -= 1
+
+        # Cancelled by a restart or another mode: the newer flow owns the flags now.
+        if (IsRaceActive = false or State.CountdownRunId <> MyRun):
+            return
+        set State.IsCountdown = false
+        if (ShouldLockPlayerControls(State)?):
+            # The title screen was opened meanwhile: it seats the rider when it closes.
+            set State.IsStabilizing = false
+            return
+        UnlockPlayerFromMenu(Player, State)
+        Sleep(0.1)
+        if (State.CountdownRunId = MyRun, Char := Player.GetFortCharacter[]):
+            AssignPreferredBikeIfAtOrigin(Player, State)
+            StabilizeRespawnPose(Player, Char, State, OriginPos, OriginRot, OriginExitSpeedCm, true, true)
+            State.Hud.ShowToast(
+                Tr(State.Hud.Lang, "¡YA!", "GO!"),
+                Tr(State.Hud.Lang, "Cruza la SALIDA para iniciar el crono", "Cross the START to start the clock"),
+                1,
+                1.6
+            )
+            PlaySfxForPlayer(Player, CheckpointSfx)
+        else if (State.CountdownRunId = MyRun):
+            set State.IsStabilizing = false
+
+    # Garage bike change on the Origin pad: makes sure the rider ends up seated on the new bike.
+    FinishBikeSwapAsync<private>(Player:player, State:player_race_state)<suspends>:void =
+        Sleep(0.3)
+        if (Char := Player.GetFortCharacter[], not Char.GetVehicle[]):
+            set State.IsStabilizing = true
+            _Mounted := EnsurePlayerMountedOnBike(Player, Char, State, false)
+            set State.IsStabilizing = false
 
     GetIsMultiplayerNow<private>()<transacts>:logic =
         if (Playspace := Entity.GetPlayspaceForEntity[]):
@@ -2179,7 +2628,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             LandVfx.Disable()
 
         if (SnowVfx := AmbientSnowVfx?):
-            IsSnowyStage := if (TrackData.SurfaceType = track_surface_type.SnowTrack or TrackData.Archetype = track_archetype.GlacierDescent or TrackData.Archetype = track_archetype.SkiJumping) { true } else { false }
+            IsSnowyStage := if (TrackData.SurfaceType = track_surface_type.SnowTrack or TrackData.Archetype = track_archetype.GlacierDescent or TrackData.Archetype = track_archetype.SkiJumping or TrackData.Archetype = track_archetype.AlpineForest) { true } else { false }
             if (IsSnowyStage?):
                 SnowXform := transform{
                     Translation := vector3{Forward := 1200.0, Left := 0.0, Up := 1850.0},
@@ -2219,22 +2668,28 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 MaybeHud := CreatePlayerRaceHud(P)
                 if (NewHud := MaybeHud?):
                     set NewHud.Lang = GetPlayerLanguage(P)
+                    NewHud.SetHudMode(GetPlayerHudMode(P))
                     LoadedProfile := LoadOrCreateProfile(P)
                     AudioPref := GetPlayerAudioPref(P)
+                    VolumeLevels := GetPlayerVolumeLevels(P)
                     LoadedMusicPref := GetPlayerMusicPref(P)
                     NewGarage := player_garage_modal{
                         OwnerPlayer := P,
                         Delegate := Self,
                         MusicOn := AudioPref.MusicOn,
-                        SfxOn := AudioPref.SfxOn
+                        SfxOn := AudioPref.SfxOn,
+                        MusicLevel := VolumeLevels(0),
+                        SfxLevel := VolumeLevels(1)
                     }
                     NewTitle := player_title_screen{
                         OwnerPlayer := P,
                         Delegate := Self,
                         MusicOn := AudioPref.MusicOn,
-                        SfxOn := AudioPref.SfxOn
+                        SfxOn := AudioPref.SfxOn,
+                        MusicLevel := VolumeLevels(0),
+                        SfxLevel := VolumeLevels(1)
                     }
-                    BestForCurLv := if (Rec := FindLevelRecord(LoadedProfile, TrackData.DifficultyLevel)?):
+                    BestForCurLv := if (Rec := FindLevelRecord(LoadedProfile, RecordKeyBase + TrackData.DifficultyLevel)?):
                         Rec.BestTimeSec
                     else:
                         0.0
@@ -2249,6 +2704,8 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                         ActiveRidingBikeKind := LoadedProfile.SelectedBikeKind,
                         MusicOn := AudioPref.MusicOn,
                         SfxOn := AudioPref.SfxOn,
+                        MusicLevel := VolumeLevels(0),
+                        SfxLevel := VolumeLevels(1),
                         MusicPref := LoadedMusicPref,
                         SlotIndex := AssignedSlot
                     }
@@ -2273,15 +2730,15 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         if (State := PlayerStates[Player]):
             if (State.HasOpenedStartModeMenu = false):
                 set State.HasOpenedStartModeMenu = true
-                # Start the player's selected album track as the Title Screen fades in.
-                SyncMusicForPlayer(Player, State.MusicOn)
+                # Start the player's selected album track as soon as the character is ready.
+                spawn { StartMusicWhenReadyAsync(Player) }
                 # Phase 5.1: spectacular title screen with one-click Arcade Mix.
                 OpenTitleForPlayer(Player, State, 0)
 
     SeedSessionBoardsFromProfile<private>(Player:player, Profile:alpine_player_profile):void =
         BikeStr := GetBikeDisplayName(Profile.SelectedBikeKind)
         RiderStr := GetRiderName(Profile.SelectedRiderIdx)
-        for (Rec : Profile.LevelRecords):
+        for (Rec : Profile.LevelRecords, Rec.Level >= MinRecordKey):
             Entry := level_leaderboard_entry{
                 OwnerPlayer := Player,
                 TimeSec := Rec.BestTimeSec,
@@ -2325,6 +2782,24 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 set State.ForwardSpeedCmPerSec = DeltaF / PollIntervalSeconds
             set State.PrevForwardCm = PlayerPos.Forward
 
+            # Real 3D speed; a step over 15 m in one tick is a teleport, not movement.
+            StepCm := VectorDistance(State.PrevSpeedPos, PlayerPos)
+            set State.PrevSpeedPos = PlayerPos
+            if (StepCm > 1500.0):
+                set State.RealSpeedCmPerSec = 0.0
+            else if (PollIntervalSeconds > 0.01):
+                set State.RealSpeedCmPerSec = State.RealSpeedCmPerSec * 0.5 + (StepCm / PollIntervalSeconds) * 0.5
+
+            # Launched bike: no arches, points or finish at that speed; bring the rider back on a fresh bike.
+            IsRunaway := if (Bike := Char.GetVehicle[], Bike.Speed > MaxSaneBikeSpeedMps, State.IsInVerticalLoop = false) { true } else { false }
+            if (IsRunaway? and State.IsStabilizing = false and State.Finished = false and StagePodiumLocked = false and ModeSwitchActive = false):
+                set State.RunawayTicks += 1
+                if (State.RunawayTicks >= 2):
+                    set State.RunawayTicks = 0
+                    RescueRunawayBike(Player, Char, State, TrackData)
+                return
+            set State.RunawayTicks = 0
+
             UpdateTurboAndPassiveSpeed(Player, State, TrackData.SurfaceType, NowTime, IsMultiplayer, IsCatchUpActive)
             UpdateAirborneStuntTracking(Player, Char, PlayerPos, State, NowTime)
             UpdateCoDriverForPlayer(PlayerPos, State, TrackData)
@@ -2341,9 +2816,10 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 PlaySfxForPlayer(Player, CheckpointSfx)
                 StartArch := TranslateArchetypeName(State.Hud.Lang, TrackData.ArchetypeName)
                 StartSurf := TranslateSurfaceName(State.Hud.Lang, TrackData.SurfaceName)
+                PlatinumSec := if (TrackData.Archetype = track_archetype.AlpineTrials) { GetStageTargetSec(TrackData) } else { GetStageTargetSec(TrackData) * 0.92 }
                 State.Hud.ShowToast(
                     Tr(State.Hud.Lang, "¡SALIDA!  ·  {StartArch}", "GO!  ·  {StartArch}"),
-                    Tr(State.Hud.Lang, "Nivel {TrackData.DifficultyLevel} · {StartSurf} · ¡0 fallos = Platino!", "Level {TrackData.DifficultyLevel} · {StartSurf} · 0 faults = Platinum!"),
+                    Tr(State.Hud.Lang, "Nivel {TrackData.DifficultyLevel} · {StartSurf} · Platino: 0 fallos y {FormatRaceTime(PlatinumSec)}", "Level {TrackData.DifficultyLevel} · {StartSurf} · Platinum: 0 faults and {FormatRaceTime(PlatinumSec)}"),
                     0,
                     2.4
                 )
@@ -2358,11 +2834,14 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 else:
                     set State.ProgressFraction = Clamped
 
+            # Arches only count on a bike, at deck height and not while being put back on the track.
+            CanCrossArch := if (State.IsStabilizing = false and IsPlayerRidingVehicle(Player) = true) { true } else { false }
+
             # 3. Check forward checkpoint arch captures (+40 Coins & +28% Turbo Nitro!).
             for (Cp : TrackData.Checkpoints):
                 if (Cp.Index > State.HighestCheckpoint):
                     HorizDist := HorizontalDistanceCm(PlayerPos, Cp.Position)
-                    if (HorizDist <= CheckpointCaptureRadiusCm and PlayerPos.Up >= Cp.Position.Up - 280.0):
+                    if (CanCrossArch? and HorizDist <= CheckpointCaptureRadiusCm and PlayerPos.Up >= Cp.Position.Up - 80.0):
                         set State.HighestCheckpoint = Cp.Index
                         set State.ConsecutiveQuickFalls = 0
                         TrackGen.SetCheckpointClearedVisual(Cp.Index, true)
@@ -2401,7 +2880,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             # 4. Check Summit Finish Arch arrival (Medals + dual leaderboards + coin payout).
             if (State.Finished = false and StagePodiumLocked = false and TrackData.TotalLengthCm > 1000.0):
                 FinishDist := HorizontalDistanceCm(PlayerPos, TrackData.FinishPosition)
-                if (FinishDist <= CheckpointCaptureRadiusCm + 280.0 and PlayerPos.Up >= TrackData.FinishPosition.Up - 280.0):
+                if (CanCrossArch? and FinishDist <= CheckpointCaptureRadiusCm + 280.0 and PlayerPos.Up >= TrackData.FinishPosition.Up - 80.0):
                     if (State.HasStarted = false):
                         set State.HasStarted = true
                         set State.StartSimTime = NowTime
@@ -2432,15 +2911,29 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                         set State.BestStageTime = FinalSec
 
                     # Evaluate global Stage Medal (Bronze / Silver / Gold / Platinum) from Time + Faults!
-                    EarnedMedal := EvaluateStageMedal(FinalSec, TrackData.StageParTimeSec, State.FallCount)
+                    IsTrialsStage := if (TrackData.Archetype = track_archetype.AlpineTrials) { true } else { false }
+                    EarnedMedal := EvaluateStageMedal(FinalSec, GetStageTargetSec(TrackData), State.FallCount, IsTrialsStage)
                     set State.StageMedalTier = EarnedMedal
                     MedalBonus := GetMedalCoinBonus(EarnedMedal)
                     StuntCoinBonus := if (SC := Floor[IntToFloat(State.TotalStuntScore) * 0.05]) { SC } else { 0 }
                     StageCoins := 160 + TrackData.DifficultyLevel * 30 + MedalBonus + StuntCoinBonus
 
+                    KeptResults := for (Res : State.CupResults, Res.Level <> TrackData.DifficultyLevel) { Res }
+                    set State.CupResults = KeptResults + array{
+                        cup_stage_result{
+                            Level := TrackData.DifficultyLevel,
+                            TimeSec := FinalSec,
+                            MedalTier := EarnedMedal,
+                            StuntScore := State.TotalStuntScore,
+                            FaultCount := State.FallCount,
+                            Coins := StageCoins
+                        }
+                    }
+
                     HadSportBefore := State.Profile.SportBikeUnlocked
                     UpdatedProf := ProfileRecordStageCompletion(
                         State.Profile,
+                        RecordKeyBase,
                         TrackData.DifficultyLevel,
                         FinalSec,
                         State.TotalStuntScore,
@@ -2452,7 +2945,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
 
                     BoardRanks := UpdateDualLeaderboards(
                         Player,
-                        TrackData.DifficultyLevel,
+                        RecordKeyBase + TrackData.DifficultyLevel,
                         FinalSec,
                         State.TotalStuntScore,
                         GetBikeDisplayName(State.ActiveRidingBikeKind),
@@ -2464,8 +2957,8 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                     if (HadSportBefore = false and UpdatedProf.SportBikeUnlocked?):
                         State.Hud.ShowUnlockTutorial(
                             Tr(State.Hud.Lang, "¡SPORT BIKE DESBLOQUEADA POR COMPLETAR NIVEL 2!", "SPORT BIKE UNLOCKED FOR CLEARING LEVEL 2!"),
-                            Tr(State.Hud.Lang, "PULSA [B] -> MEJORAS Y MOTOS PARA EQUIPAR TU SPORT BIKE", "PRESS [B] -> GARAGE TO EQUIP YOUR SPORT BIKE"),
-                            Tr(State.Hud.Lang, "Máxima punta en asfalto, salto [ESPACIO] y Nitro Alpino [Q / B·○].", "Top asphalt speed, jump [SPACE] and Alpine Nitro [Q / B·○]."),
+                            Tr(State.Hud.Lang, "EQUÍPALA EN EL GARAJE: [B] · MANDO [↓]", "EQUIP IT IN THE GARAGE: [B] · GAMEPAD [↓]"),
+                            Tr(State.Hud.Lang, "Máxima punta en asfalto y salto propio con [ESPACIO] · mando [A / ×].", "Top asphalt speed and its own jump with [SPACE] · gamepad [A / ×]."),
                             5.2
                         )
 
@@ -2518,10 +3011,14 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             # 5. Detect valley/track fall (fixed floor above the snowy valley; Trials decks never drop below 1480 cm).
             DynamicFallUp := if (TrackData.Archetype = track_archetype.AlpineTrials and State.HasStarted?):
                 if (1150.0 > FallThresholdUp) { 1150.0 } else { FallThresholdUp }
+            else if (TrackData.Archetype = track_archetype.AlpineForest and PlayerPos.Forward > 10800.0):
+                # The forest path runs on the valley floor: there a fall is leaving the path, not losing height.
+                -300.0
             else:
                 FallThresholdUp
+            IsLostInForest := UpdateForestOffRoute(PlayerPos, State, TrackData, NowTime)
 
-            if (StagePodiumLocked = false and State.Finished = false and ModeSwitchActive = false and State.IsStabilizing = false and State.IsInVerticalLoop = false and PlayerPos.Up < DynamicFallUp):
+            if (StagePodiumLocked = false and State.Finished = false and ModeSwitchActive = false and State.IsStabilizing = false and State.IsInVerticalLoop = false and (PlayerPos.Up < DynamicFallUp or IsLostInForest?)):
                 if (State.IsInSkiJumpFlight?):
                     set State.IsInSkiJumpFlight = false
                     State.Hud.UpdateSkiJumpMeter(false, "", 0, 0)
@@ -2533,6 +3030,89 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 HandleFallRespawn(Player, Char, State, TrackData, NowTime, false)
             else:
                 UpdateDismountRecovery(Player, Char, PlayerPos, State, TrackData, NowTime)
+
+    # Forest mode: warns a rider who leaves the path and returns true when they stay away too long.
+    UpdateForestOffRoute<private>(PlayerPos:vector3, State:player_race_state, TrackData:generated_track_data, NowTime:float):logic =
+        IsUnderRoad := if (
+            TrackData.Archetype = track_archetype.AlpineForest,
+            State.HasStarted?,
+            State.Finished = false,
+            State.IsStabilizing = false,
+            PlayerPos.Forward > 10800.0,
+            IsUnderForestRoad(PlayerPos, TrackData)?
+        ) { true } else { false }
+        if (IsUnderRoad = false):
+            set State.UnderRoadSince = -1.0
+        else if (State.UnderRoadSince < 0.0):
+            set State.UnderRoadSince = NowTime
+        else if (NowTime - State.UnderRoadSince >= ForestUnderRoadGraceSec):
+            set State.UnderRoadSince = -1.0
+            set State.OffRouteSince = -1.0
+            return true
+
+        IsAway := if (
+            TrackData.Archetype = track_archetype.AlpineForest,
+            State.HasStarted?,
+            State.Finished = false,
+            State.IsStabilizing = false,
+            PlayerPos.Forward > 10800.0,
+            IsNearRoute(PlayerPos, TrackData, ForestMaxOffRouteCm) = false
+        ) { true } else { false }
+        if (IsAway = false):
+            set State.OffRouteSince = -1.0
+            return false
+        if (State.OffRouteSince < 0.0):
+            set State.OffRouteSince = NowTime
+            State.Hud.ShowToast(
+                Tr(State.Hud.Lang, "¡FUERA DEL CAMINO!", "OFF THE PATH!"),
+                Tr(State.Hud.Lang, "Vuelve al camino o regresarás al checkpoint", "Get back to the path or you return to the checkpoint"),
+                2,
+                1.6
+            )
+            return false
+        if (NowTime - State.OffRouteSince < ForestOffRouteGraceSec):
+            return false
+        set State.OffRouteSince = -1.0
+        true
+
+    # True when the rider is below the road surface and inside its width: under a deck, or down in a jump gap.
+    IsUnderForestRoad<private>(Pos:vector3, TrackData:generated_track_data)<reads>:logic =
+        Points := TrackData.ControlPoints
+        for (
+            Idx -> P1 : Points,
+            P0 := Points[Idx - 1],
+            P2 := Points[Idx + 1],
+            P3 := Points[Idx + 2],
+            P1.Position.Forward <= Pos.Forward,
+            Pos.Forward < P2.Position.Forward
+        ):
+            SpanF := P2.Position.Forward - P1.Position.Forward
+            GuessT := (Pos.Forward - P1.Position.Forward) / SpanF
+            # The curve does not advance evenly: correct the first guess once.
+            GuessPos := EvaluateCatmullRom(P0.Position, P1.Position, P2.Position, P3.Position, GuessT)
+            RoadT := ClampFloat(GuessT + (Pos.Forward - GuessPos.Forward) / SpanF, 0.0, 1.0)
+            RoadPos := EvaluateCatmullRom(P0.Position, P1.Position, P2.Position, P3.Position, RoadT)
+            HalfWidth := LerpFloat(P1.WidthCm, P2.WidthCm, RoadT) * 0.5 - 40.0
+            if (Abs(Pos.Left - RoadPos.Left) < HalfWidth, Pos.Up < RoadPos.Up - 60.0):
+                return true
+        false
+
+    # True when the horizontal distance to the main route is at most MaxOffCm. Riding on the ground under a high
+    # walkway does not count: whoever falls from it goes back to the checkpoint.
+    IsNearRoute<private>(Pos:vector3, TrackData:generated_track_data, MaxOffCm:float)<reads>:logic =
+        for (Idx -> A : TrackData.ControlPoints, B := TrackData.ControlPoints[Idx + 1]):
+            SpanF := B.Position.Forward - A.Position.Forward
+            SpanL := B.Position.Left - A.Position.Left
+            SpanSq := SpanF * SpanF + SpanL * SpanL
+            if (SpanSq > 1.0):
+                Frac := ClampFloat(((Pos.Forward - A.Position.Forward) * SpanF + (Pos.Left - A.Position.Left) * SpanL) / SpanSq, 0.0, 1.0)
+                OffF := Pos.Forward - LerpFloat(A.Position.Forward, B.Position.Forward, Frac)
+                OffL := Pos.Left - LerpFloat(A.Position.Left, B.Position.Left, Frac)
+                DeckUp := LerpFloat(A.Position.Up, B.Position.Up, Frac)
+                IsUnderWalkway := if (A.Zone = track_zone_type.WoodDeck, DeckUp > Pos.Up + 400.0) { true } else { false }
+                if (IsUnderWalkway = false, OffF * OffF + OffL * OffL <= MaxOffCm * MaxOffCm):
+                    return true
+        false
 
     # A rider on foot mid-race (got off the bike, or respawned after an elimination) cannot finish:
     # after a short grace time put them back ON their bike at their last checkpoint.
@@ -2748,12 +3328,8 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 Sleep(0.0)
 
             if (Booster := VehicleBooster?, ExitBike := Char.GetVehicle[]):
-                spawn { PushBikeWithPad(Booster, ExitBike, VehicleBoosterParkLeft) }
-            if (ModDev := TurboModulator?):
-                ModDev.ApplyMovementSpeed(Player, movement_modulator_speed{
-                    SpeedMultiplier := 1.65,
-                    Duration := 2.4
-                })
+                # Loop exit launch: 2100 cm/s = 76 km/h.
+                spawn { PushBikeToSpeed(Booster, ExitBike, 2100.0) }
             PlaySfxForPlayer(Player, TrickLandingSfx)
             if (Flash := ResolvedTrickFlashVfx?):
                 Flash.Pickup(Player)
@@ -2826,7 +3402,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         TrackData:generated_track_data,
         NowTime:float
     ):void =
-        IsSnowyStage := if (TrackData.SurfaceType = track_surface_type.SnowTrack or TrackData.Archetype = track_archetype.GlacierDescent or TrackData.Archetype = track_archetype.SkiJumping) { true } else { false }
+        IsSnowyStage := if (TrackData.SurfaceType = track_surface_type.SnowTrack or TrackData.Archetype = track_archetype.GlacierDescent or TrackData.Archetype = track_archetype.SkiJumping or TrackData.Archetype = track_archetype.AlpineForest) { true } else { false }
         if (IsSnowyStage? and NowTime - LastSnowVfxMoveTime >= 2.6):
             set LastSnowVfxMoveTime = NowTime
             if (SnowVfx := AmbientSnowVfx?):
@@ -2851,6 +3427,8 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         if (IsArchetypeLocked?):
             ArchStr := TranslateArchetypeName(Lang, GetArchetypeCatalogName(GetArchetypeIndex(LockedArchetype)))
             Tr(Lang, "{ArchStr} (Nv {NextLevel})", "{ArchStr} (Lv {NextLevel})")
+        else if (NextLevel > ArchetypeCount):
+            Tr(Lang, "resumen de la copa", "cup summary")
         else:
             NextTheme := ResolveStageTheme(101, NextLevel)
             ArchStr := TranslateArchetypeName(Lang, NextTheme(1))
@@ -2869,26 +3447,25 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 set State.IsTurboActive = false
                 set State.TurboChargePct = 0.0
             else:
+                # The thrust itself runs in RunTurboPushAsync.
                 set State.TurboChargePct = ClampFloat(State.TurboChargePct - State.TurboDrainPerSec * PollIntervalSeconds, 0.0, 100.0)
-                # Sustain controllable physics thrust on Dirt Bikes & Sport Bikes (capped so impulses never stack out of control).
-                if (State.IsInVerticalLoop = false and State.IsStabilizing = false and NowTime - State.LastTurboPulseTime >= TurboPulseIntervalSec and State.ForwardSpeedCmPerSec < 2100.0):
-                    if (Char := Player.GetFortCharacter[], Bike := Char.GetVehicle[], Booster := VehicleBooster?):
-                        set State.LastTurboPulseTime = NowTime
-                        spawn { PushBikeWithPad(Booster, Bike, VehicleBoosterParkLeft) }
             return
 
         RegenRate := ComputeTurboRegenPerSec(State.Profile, IsMultiplayer, IsCatchUpActive)
         set State.TurboChargePct = ClampFloat(State.TurboChargePct + RegenRate * PollIntervalSeconds, 0.0, 100.0)
 
-        if (State.HasStarted? and State.Finished = false and State.IsStabilizing = false):
+        if (EnginePushEnabled? and State.HasStarted? and State.Finished = false and State.IsStabilizing = false):
+            # Engine upgrade: ApplyMovementSpeed does not affect a ridden bike, so use soft pad pushes.
+            # They only start near the normal top speed, so braking and cornering stay untouched.
             PassiveMult := ComputePassiveSpeedMultiplier(State.Profile, SurfaceType, IsMultiplayer, IsCatchUpActive)
-            if (PassiveMult > 1.005 and NowTime - State.LastPassiveSpeedApplyTime >= 1.2):
-                set State.LastPassiveSpeedApplyTime = NowTime
-                if (ModDev := TurboModulator?):
-                    ModDev.ApplyMovementSpeed(Player, movement_modulator_speed{
-                        SpeedMultiplier := PassiveMult,
-                        Duration := 1.6
-                    })
+            if (PassiveMult > 1.005 and NowTime - State.LastPassiveSpeedApplyTime >= 0.4 and State.IsInVerticalLoop = false and IsBoosterBusy = false):
+                if (Char := Player.GetFortCharacter[], Bike := Char.GetVehicle[], Pad := VehicleBooster?, Bike.IsOnGround[]):
+                    SpeedCm := Bike.Speed * 100.0
+                    TopCm := BaseTopSpeedKmh * PassiveMult * 27.78
+                    IsSteady := if (SpeedCm >= State.RealSpeedCmPerSec - 60.0) { true } else { false }
+                    if (IsSteady? and SpeedCm >= (BaseTopSpeedKmh - 6.0) * 27.78 and SpeedCm < TopCm - 10.0):
+                        set State.LastPassiveSpeedApplyTime = NowTime
+                        spawn { PushBikeToSpeed(Pad, Bike, ClampFloat(SpeedCm + 60.0, 0.0, TopCm)) }
 
     UpdateAirborneStuntTracking<private>(
         Player:player,
@@ -2908,19 +3485,51 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             if (Bike.IsOnGround[]):
                 set OnGroundNow = true
         else:
-            if (Char.IsInAir[]):
-                set InAirNow = true
-            if (Char.IsOnGround[]):
-                set OnGroundNow = true
+            # On foot: no air points, and leaving the bike in mid-air loses the pending combo.
+            if (State.IsAirborne? or State.PendingComboPoints > 0):
+                State.Hud.UpdateTrickCombo(false, 0, "", 0)
+            ResetAirState(State)
+            return
 
         if (State.IsAirborne = false and InAirNow?):
             set State.IsAirborne = true
             set State.AirStartTime = NowTime
+            set State.LandingSince = -1.0
+            return
+
+        # A bounce during the landing check continues the same jump.
+        if (State.IsAirborne? and InAirNow? and OnGroundNow = false):
+            set State.LandingSince = -1.0
+            # Falling off the track loses the combo right away, not only when it hits the ground.
+            if (State.PendingComboCount > 0, FallTrack := Entity.GetComponent[track_generator_component]):
+                if (IsOverTrack(PlayerPos, FallTrack.GetTrackData()) = false):
+                    ShowTricksLost(State)
+                    ResetAirState(State)
             return
 
         if (State.IsAirborne? and OnGroundNow?):
-            AirDur := NowTime - State.AirStartTime
+            if (State.LandingSince < 0.0):
+                set State.LandingSince = NowTime
+                return
+            if (NowTime - State.LandingSince < LandingHoldSec):
+                return
+            AirDur := State.LandingSince - State.AirStartTime
+
+            # Drops right after a respawn never score.
+            if (State.AirStartTime - State.LastRespawnTime < 1.0):
+                ResetAirState(State)
+                return
+            # Falling off the track or crashing upside down loses the tricks of that jump.
+            IsUpright := if (LandBike := Char.GetVehicle[], LandBike.GetGlobalTransform().Rotation.GetUpAxis().Up > 0.5) { true } else { false }
+            IsOnRoute := if (TrackGen := Entity.GetComponent[track_generator_component]) { IsOverTrack(PlayerPos, TrackGen.GetTrackData()) } else { true }
+            if (IsUpright = false or IsOnRoute = false):
+                if (State.PendingComboCount > 0):
+                    ShowTricksLost(State)
+                ResetAirState(State)
+                return
+
             set State.IsAirborne = false
+            set State.LandingSince = -1.0
             State.Hud.UpdateTrickCombo(false, 0, "", 0)
 
             var BankedPoints:int = State.PendingComboPoints
@@ -2930,12 +3539,24 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             set State.PendingComboPoints = 0
             set State.LastTrickName = ""
 
+            # A jump already scored gives nothing when repeated after a fall.
+            if (PlayerPos.Forward <= State.LastScoredLandingF + 200.0):
+                if (BankedCount > 0):
+                    State.Hud.ShowToast(
+                        Tr(State.Hud.Lang, "SALTO YA PUNTUADO", "JUMP ALREADY SCORED"),
+                        Tr(State.Hud.Lang, "Avanza por la pista para sumar más puntos", "Move on along the track to score more points"),
+                        0,
+                        1.6
+                    )
+                return
+
             if (AirDur >= 0.55):
                 StuntMult := ComputeStuntScoreMultiplier(State.Profile)
                 AutoAirPts := if (AP := Floor[AirDur * 90.0 * StuntMult]) { AP } else { 55 }
                 set BankedPoints += AutoAirPts
 
             if (BankedPoints > 0):
+                set State.LastScoredLandingF = PlayerPos.Forward
                 set State.TotalStuntScore += BankedPoints
                 CoinGain := if (CG := Floor[IntToFloat(BankedPoints) * 0.12]) { ClampInt(CG, 15, 140) } else { 20 }
                 NitroGain := ClampFloat(16.0 + IntToFloat(BankedCount) * 8.0 + AirDur * 6.0, 16.0, 44.0)
@@ -3008,7 +3629,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         Hint := if (BestCost = 0):
             Tr(Lang, "¡Garaje al máximo!", "Garage fully upgraded!")
         else if (Prof.Coins >= BestCost):
-            Tr(Lang, "¡Ya puedes mejorar {BestName} ({BestCost})! Pulsa [B] → Garaje", "You can upgrade {BestName} now ({BestCost})! Press [B] → Garage")
+            Tr(Lang, "¡Ya puedes mejorar {BestName} ({BestCost})! Menú → Garaje", "You can upgrade {BestName} now ({BestCost})! Menu → Garage")
         else:
             Need := BestCost - Prof.Coins
             Tr(Lang, "Te faltan {Need} para mejorar {BestName}", "{Need} more coins to upgrade {BestName}")
@@ -3030,7 +3651,7 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
 
     UpdateDualLeaderboards<private>(
         Player:player,
-        StageLevel:int,
+        RecordKey:int,
         FinishTimeSec:float,
         StuntScore:int,
         BikeLabel:string,
@@ -3047,13 +3668,13 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             MedalTier := MedalTier,
             FaultCount := FaultCount
         }
-        CurTimes := if (T := LevelTimeBoards[StageLevel]) { T } else { array{} }
+        CurTimes := if (T := LevelTimeBoards[RecordKey]) { T } else { array{} }
         NewTimes := UpsertBestTimeEntry(CurTimes, Entry)
-        if (set LevelTimeBoards[StageLevel] = NewTimes) {}
+        if (set LevelTimeBoards[RecordKey] = NewTimes) {}
 
-        CurStunts := if (S := LevelStuntBoards[StageLevel]) { S } else { array{} }
+        CurStunts := if (S := LevelStuntBoards[RecordKey]) { S } else { array{} }
         NewStunts := UpsertBestStuntEntry(CurStunts, Entry)
-        if (set LevelStuntBoards[StageLevel] = NewStunts) {}
+        if (set LevelStuntBoards[RecordKey] = NewStunts) {}
 
         var TimeRank:int = 1
         for (Idx -> E : NewTimes):
@@ -3096,12 +3717,24 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     ):void =
         if (TrackData.SkiJumpZones.Length = 0 or State.Finished? or State.IsStabilizing?):
             return
+        # Ski jumps only score on a bike.
+        if (IsPlayerRidingVehicle(Player) = false):
+            if (State.IsInSkiJumpFlight?):
+                set State.IsInSkiJumpFlight = false
+                State.Hud.UpdateSkiJumpMeter(false, "", 0, 0)
+            return
 
         if (State.IsInSkiJumpFlight = false):
             for (Zone : TrackData.SkiJumpZones):
                 if (Zone.Index > State.LastScoredSkiJumpIdx):
                     RelF := PlayerPos.Forward - Zone.TakeoffPos.Forward
                     LatErr := Abs(PlayerPos.Left - Zone.CenterLeftCm)
+                    # The chute guarantees the takeoff speed: small pushes, like the turbo, and none to a stopped bike.
+                    if (Zone.AssistSpeedCm > 0.0 and PlayerPos.Forward >= Zone.AssistStartF and RelF <= -350.0 and LatErr <= 450.0 and IsBoosterBusy = false):
+                        if (PlayerPos.Up >= Zone.TakeoffPos.Up - 250.0, Char := Player.GetFortCharacter[], Bike := Char.GetVehicle[], Pad := VehicleBooster?, Bike.IsOnGround[]):
+                            ChuteSpeedCm := Bike.Speed * 100.0
+                            if (ChuteSpeedCm > 400.0 and ChuteSpeedCm < Zone.AssistSpeedCm - 20.0 and State.ForwardSpeedCmPerSec > 300.0):
+                                spawn { PushBikeToSpeed(Pad, Bike, ClampFloat(ChuteSpeedCm + 350.0, 0.0, Zone.AssistSpeedCm)) }
                     if (RelF >= -150.0 and RelF <= 900.0 and LatErr <= 750.0 and PlayerPos.Up >= Zone.TakeoffPos.Up - 160.0):
                         set State.IsInSkiJumpFlight = true
                         set State.ActiveSkiJumpIdx = Zone.Index
@@ -3120,12 +3753,14 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         for (Zone : TrackData.SkiJumpZones):
             if (Zone.Index = State.ActiveSkiJumpIdx):
                 if (PlayerPos.Forward >= Zone.LandingStartF and AirtimeSec >= 0.35):
-                    SpanF := if (Zone.LandingEndF - Zone.LandingStartF > 100.0) { Zone.LandingEndF - Zone.LandingStartF } else { 10000.0 }
-                    Frac := ClampFloat((PlayerPos.Forward - Zone.LandingStartF) / SpanF, 0.0, 1.0)
-                    ExpectedHillUp := LerpFloat(Zone.LandingStartUp, Zone.LandingEndUp, Frac)
-                    HeightAboveHill := PlayerPos.Up - ExpectedHillUp
+                    # A real landing: wheels on the ground and inside the hill. The hill is curved, so its height is not checked.
+                    IsOnHill := if (Char := Player.GetFortCharacter[], Bike := Char.GetVehicle[], Bike.IsOnGround[], Abs(PlayerPos.Left - Zone.CenterLeftCm) <= 1050.0) { true } else { false }
 
-                    if (HeightAboveHill <= 155.0 and HeightAboveHill >= -180.0):
+                    if (PlayerPos.Up < Zone.LandingEndUp - 180.0):
+                        # Fell below the hill: the flight ends without points.
+                        set State.IsInSkiJumpFlight = false
+                        State.Hud.UpdateSkiJumpMeter(false, "", 0, 0)
+                    else if (IsOnHill?):
                         set State.IsInSkiJumpFlight = false
                         set State.LastScoredSkiJumpIdx = Zone.Index
                         State.Hud.UpdateSkiJumpMeter(false, "", 0, 0)
@@ -3235,14 +3870,11 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         IsQuickRepeat := if (IsDismountRecovery = false and NowTime - State.LastRespawnTime < 3.0) { true } else { false }
         var TargetCpIdx:int = State.HighestCheckpoint
         var ForwardNudgeCm:float = 0.0
-        BaseTicks := if (State.Profile.ControlLevel >= 2) { 3 } else { 4 }
-        var StabilizeTicks:int = BaseTicks
         var ApplyPenalty:logic = true
 
         if (IsQuickRepeat?):
             set State.ConsecutiveQuickFalls += 1
             set ApplyPenalty = false
-            set StabilizeTicks = 6
             if (State.ConsecutiveQuickFalls >= 2):
                 set TargetCpIdx = if (State.HighestCheckpoint > 0) { State.HighestCheckpoint - 1 } else { 0 }
                 set State.HighestCheckpoint = TargetCpIdx
@@ -3308,7 +3940,36 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
 
         AllowBikeRespawn := if (TargetCpIdx = 0 or IsQuickRepeat?) { true } else { false }
         # EnsureMountedOnRestart = true: a rider who got off the bike (or respawned on foot) gets a bike back.
-        spawn { StabilizeRespawnPose(Player, Char, State, TargetPos, TargetRot, StabilizeTicks, AllowBikeRespawn, true) }
+        ExitSpeedCm := if (TargetCpIdx = 0) { OriginExitSpeedCm } else { RespawnExitSpeedCm }
+        spawn { StabilizeRespawnPose(Player, Char, State, TargetPos, TargetRot, ExitSpeedCm, AllowBikeRespawn, true) }
+
+    # A physics glitch launched the bike (seen at 1,600 km/h, clearing a whole stage in 3.5 s): put the rider
+    # back at the last checkpoint with no fault. StabilizeRespawnPose swaps the launched bike for a new one.
+    RescueRunawayBike<private>(Player:player, Char:fort_character, State:player_race_state, TrackData:generated_track_data):void =
+        set State.IsStabilizing = true
+        set State.IsTurboActive = false
+        set State.IsAirborne = false
+        set State.PendingComboCount = 0
+        set State.PendingComboPoints = 0
+        set State.LastTrickName = ""
+        State.Hud.UpdateTrickCombo(false, 0, "", 0)
+        set State.IsInSkiJumpFlight = false
+        State.Hud.UpdateSkiJumpMeter(false, "", 0, 0)
+        CpPose := ResolveCheckpointPose(State.HighestCheckpoint, TrackData)
+        SafeDir := NormalizeOrForward(vector3{Forward := CpPose(1).Forward, Left := CpPose(1).Left, Up := 0.0})
+        TargetPos := vector3{
+            Forward := CpPose(0).Forward,
+            Left := CpPose(0).Left,
+            Up := CpPose(0).Up + ClampFloat(RespawnHeightOffsetCm, 35.0, 90.0)
+        }
+        ExitSpeedCm := if (State.HighestCheckpoint = 0) { OriginExitSpeedCm } else { RespawnExitSpeedCm }
+        State.Hud.ShowToast(
+            Tr(State.Hud.Lang, "MOTO RECUPERADA", "BIKE RECOVERED"),
+            Tr(State.Hud.Lang, "La moto salió disparada · sin fallo", "The bike was launched · no fault"),
+            0,
+            2.0
+        )
+        spawn { StabilizeRespawnPose(Player, Char, State, TargetPos, MakeHorizontalDirectionRotation(SafeDir), ExitSpeedCm, true, true) }
 
     # Attempts collision-free teleport of the player's active vehicle (or on-foot character)
     # trying progressive height and horizontal clearance offsets if the exact pose is blocked.
@@ -3354,19 +4015,70 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
     # movement_modulator_device.Activate(Player) only launches the CHARACTER, and a seated rider
     # ignores it, so the bike never sped up. A modulator does push a VEHICLE that touches its pad:
     # move the pad under the bike, aligned with it, let it fire, then park it again.
-    PushBikeWithPad<private>(Pad:movement_modulator_device, Bike:fort_vehicle, ParkLeft:float)<suspends>:void =
+    # LeadCm places the pad ahead of the bike so a fast bike does not leave it behind.
+    PushBikeWithPad<private>(Pad:movement_modulator_device, Bike:fort_vehicle, ParkLeft:float, LeadCm:float)<suspends>:void =
         BikeXform := Bike.GetGlobalTransform()
+        Lead := BikeXform.Rotation.GetForwardAxis() * LeadCm
+        MovePadUnder(Pad, BikeXform.Translation + Lead, BikeXform.Rotation)
+        Sleep(0.10)
+        ParkPad(Pad, ParkLeft)
+
+    # Sets the bike speed (cm/s) along its own forward direction. The pad REPLACES the speed, so callers
+    # must pass a target at or above the current speed unless they want to brake.
+    PushBikeToSpeed<private>(Pad:movement_modulator_device, Bike:fort_vehicle, SpeedCm:float)<suspends>:void =
+        if (IsBoosterBusy?):
+            Sleep(0.05)
+            return
+        set IsBoosterBusy = true
+        ConfigureSpeedPad(Pad, SpeedCm)
+        PushBikeWithPad(Pad, Bike, VehicleBoosterParkLeft, SpeedCm * 0.05)
+        set IsBoosterBusy = false
+
+    ConfigureSpeedPad<private>(Pad:movement_modulator_device, SpeedCm:float):void =
+        set Pad.Speed = false
+        set Pad.ResetDelay = 0.0
+        set Pad.Impulse = option{movement_modulator_impulse{
+            Impulse := vector3{Forward := SpeedCm, Left := 0.0, Up := 0.0},
+            ShouldApplyUpwardImpulseToProps := false,
+            ShouldUseInstigatorForward := false
+        }}
+
+    # Progressive Turbo: small pushes from the real speed up to CapCm, only on the ground.
+    # A push that misses the bike costs nothing: the next one starts again from the measured speed.
+    RunTurboPushAsync<private>(Player:player, State:player_race_state, Pad:movement_modulator_device, CapCm:float)<suspends>:void =
+        set State.TurboRunId += 1
+        MyRun := State.TurboRunId
+        var SpeedCm:float = State.RealSpeedCmPerSec
+        loop:
+            if (IsRaceActive = false or State.IsTurboActive = false or State.TurboRunId <> MyRun):
+                break
+            if (Char := Player.GetFortCharacter[], Bike := Char.GetVehicle[]):
+                StartTime := GetSimulationElapsedTime()
+                StartPos := Bike.GetGlobalTransform().Translation
+                CanPush := if (State.IsInVerticalLoop = false, State.IsStabilizing = false, SpeedCm < CapCm, not Bike.IsInAir[]) { true } else { false }
+                if (CanPush?):
+                    PushBikeToSpeed(Pad, Bike, ClampFloat(SpeedCm + TurboStepCmPerSec, 0.0, CapCm))
+                else:
+                    Sleep(0.10)
+                Sleep(0.08)
+                Elapsed := GetSimulationElapsedTime() - StartTime
+                MovedCm := VectorDistance(StartPos, Bike.GetGlobalTransform().Translation)
+                if (Elapsed > 0.02 and MovedCm < 1500.0):
+                    set SpeedCm = MovedCm / Elapsed
+                else:
+                    set SpeedCm = State.RealSpeedCmPerSec
+            else:
+                Sleep(0.10)
+
+    MovePadUnder<private>(Pad:movement_modulator_device, Pos:vector3, Rot:rotation):void =
         PadXform := transform{
-            Translation := vector3{
-                Forward := BikeXform.Translation.Forward,
-                Left := BikeXform.Translation.Left,
-                Up := BikeXform.Translation.Up - 10.0
-            },
-            Rotation := BikeXform.Rotation,
+            Translation := vector3{Forward := Pos.Forward, Left := Pos.Left, Up := Pos.Up - 10.0},
+            Rotation := Rot,
             Scale := vector3{Forward := 1.0, Left := 1.0, Up := 1.0}
         }
         if (Pad.TeleportTo[PadXform]) {}
-        Sleep(0.10)
+
+    ParkPad<private>(Pad:movement_modulator_device, ParkLeft:float):void =
         ParkXform := transform{
             Translation := vector3{Forward := 0.0, Left := ParkLeft, Up := BoosterParkUp},
             Rotation := MakeFlatYawRotation(0.0),
@@ -3472,34 +4184,79 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         State:player_race_state,
         TargetPos:vector3,
         TargetRot:rotation,
-        TickCount:int,
+        ExitSpeedCm:float,
         AllowVehicleRespawn:logic,
         EnsureMountedOnRestart:logic
     )<suspends>:void =
-        SafeTicks := if (TickCount < 2) { 2 } else if (TickCount > 8) { 8 } else { TickCount }
         var DidVehicleRecovery:logic = false
+        ResetAirState(State)
 
         # If restarting/recovering while dismounted, guarantee the player is mounted on a bike BEFORE teleporting!
         if (EnsureMountedOnRestart?):
             if (not Char.GetVehicle[]):
+                # Let the dismount (and a track just rebuilt) settle before mounting again.
+                Sleep(0.3)
                 Mounted := EnsurePlayerMountedOnBike(Player, Char, State, false)
                 if (Mounted?):
                     set DidVehicleRecovery = true
                 Sleep(0.10)
 
-        for (TickIdx := 0..SafeTicks - 1):
-            if (not IsRaceActive?):
-                set State.IsStabilizing = false
-                return
-            Moved := TryTeleportBikeOrChar(Char, TargetPos, TargetRot)
-            if (Moved = false and AllowVehicleRespawn? and DidVehicleRecovery = false):
-                # Bike is wedged/blocked so TeleportTo failed: respawn a fresh vehicle, mount & teleport!
-                _Recovered := EnsurePlayerMountedOnBike(Player, Char, State, true)
-                set DidVehicleRecovery = true
+        # TeleportTo keeps the momentum and the pad cannot catch a launched bike: change it for a new one.
+        if (LaunchedBike := Char.GetVehicle[], LaunchedBike.Speed > MaxSaneBikeSpeedMps):
+            _Replaced := EnsurePlayerMountedOnBike(Player, Char, State, true)
+            set DidVehicleRecovery = true
+            Sleep(0.10)
+
+        if (not IsRaceActive?):
+            set State.IsStabilizing = false
+            return
+
+        # ONE visible teleport. TeleportTo keeps the fall speed, so the speed pad waits at the target
+        # and replaces it with ExitSpeedCm as soon as the bike arrives.
+        var WaitTries:int = 0
+        loop:
+            if (IsBoosterBusy = false or WaitTries >= 6):
+                break
+            set WaitTries += 1
+            Sleep(0.05)
+        set IsBoosterBusy = true
+        if (Pad := VehicleBooster?):
+            ConfigureSpeedPad(Pad, ExitSpeedCm)
+            MovePadUnder(Pad, TargetPos, TargetRot)
+
+        Moved := TryTeleportBikeOrChar(Char, TargetPos, TargetRot)
+        if (Moved = false and AllowVehicleRespawn? and DidVehicleRecovery = false):
+            # Bike is wedged/blocked so TeleportTo failed: respawn a fresh vehicle, mount & teleport!
+            _Recovered := EnsurePlayerMountedOnBike(Player, Char, State, true)
+            Sleep(0.10)
+            TryTeleportBikeOrChar(Char, TargetPos, TargetRot)
+
+        # If the bike still moves too fast the pad missed it: brake it again without moving it back.
+        var BrakeTries:int = 0
+        loop:
+            if (Bike := Char.GetVehicle[], Pad := VehicleBooster?, BrakeTries < 4):
+                StartPos := Bike.GetGlobalTransform().Translation
+                StartTime := GetSimulationElapsedTime()
                 Sleep(0.10)
-                TryTeleportBikeOrChar(Char, TargetPos, TargetRot)
-            if (TickIdx < SafeTicks - 1):
-                Sleep(0.075)
+                Elapsed := GetSimulationElapsedTime() - StartTime
+                MovedCm := VectorDistance(StartPos, Bike.GetGlobalTransform().Translation)
+                if (Elapsed > 0.02 and MovedCm / Elapsed <= ExitSpeedCm * 1.4 + 200.0):
+                    break
+                set BrakeTries += 1
+                ParkPad(Pad, VehicleBoosterParkLeft)
+                Sleep(0.05)
+                PushBikeWithPad(Pad, Bike, VehicleBoosterParkLeft, 60.0)
+            else:
+                break
+        if (Pad := VehicleBooster?):
+            ParkPad(Pad, VehicleBoosterParkLeft)
+        set IsBoosterBusy = false
+        # Launched by the teleport itself: last resort, a new bike at the target.
+        if (WildBike := Char.GetVehicle[], WildBike.Speed > MaxSaneBikeSpeedMps):
+            _Swapped := EnsurePlayerMountedOnBike(Player, Char, State, true)
+            Sleep(0.10)
+            TryTeleportBikeOrChar(Char, TargetPos, TargetRot)
+        set State.RealSpeedCmPerSec = ExitSpeedCm
         set State.PrevForwardCm = TargetPos.Forward
         set State.LastRespawnTime = GetSimulationElapsedTime()
         set State.DismountedSince = -1.0
@@ -3603,13 +4360,17 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
             set StageTransitionActive = false
             return
 
+        if (IsCupFinalLevel(CompletedLevel)?):
+            FinishCupAsync(TrackGen, Playspace)
+            return
+
         for (P -> State : PlayerStates):
             ForceStopTrialsSideCamera(P, State)
             if (State.Finished? or StagePodiumLocked?):
                 PlayerNextLabel := BuildNextStageLabel(State.Hud.Lang, NextLevel)
                 State.Hud.UpdateVictoryCountdown(PlayerNextLabel, 0)
 
-        TrackGen.RebuildTrackWithMode(NextSeed, NextLevel, IsArchetypeLocked, LockedArchetype)
+        TrackGen.RebuildTrackWithMode(NextSeed, NextLevel, IsArchetypeLocked, LockedArchetype, GetRunningCupIdx())
         NewTrack := TrackGen.GetTrackData()
         set ActiveStageLevel = NewTrack.DifficultyLevel
         set ActiveSurfaceType = NewTrack.SurfaceType
@@ -3621,12 +4382,13 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
         IsTrialsNow := if (NewTrack.Archetype = track_archetype.AlpineTrials) { true } else { false }
         Players := Playspace.GetPlayers()
         IsMultiNow := if (Players.Length > 1) { true } else { false }
+        SendStrayBikesHome()
         var SlotIdx:int = 0
         for (P : Players):
             if (State := PlayerStates[P]):
                 ForceStopTrialsSideCamera(P, State)
                 State.ResetForNewStage()
-                if (Rec := FindLevelRecord(State.Profile, NextLevel)?):
+                if (Rec := FindLevelRecord(State.Profile, RecordKeyBase + NextLevel)?):
                     set State.BestStageTime = Rec.BestTimeSec
                 else:
                     set State.BestStageTime = 0.0
@@ -3658,13 +4420,48 @@ race_manager_component<public> := class<final_super>(component, garage_ui_delega
                 OriginRot := MakeHorizontalDirectionRotation(vector3{Forward := 1.0, Left := 0.0, Up := 0.0})
                 if (State := PlayerStates[P]):
                     if (ShouldLockPlayerControls(State) = false):
-                        AssignPreferredBikeIfAtOrigin(P, State)
-                        set State.IsStabilizing = true
-                        spawn { StabilizeRespawnPose(P, Char, State, OriginPos, OriginRot, 4, true, false) }
+                        spawn { RunStartCountdownAsync(P, State, OriginPos, OriginRot) }
                 else:
                     TryTeleportBikeOrChar(Char, OriginPos, OriginRot)
             set SlotIdx += 1
 
+        set StagePodiumLocked = false
+        set StageTransitionActive = false
+
+    # End of a cup: shows every rider the summary of the nine stages, then takes everyone back to the start with
+    # stage 1 ready and the Cups menu open, to play it again or pick another cup.
+    FinishCupAsync<private>(TrackGen:track_generator_component, Playspace:fort_playspace)<suspends>:void =
+        set StagePodiumLocked = true
+        TotalSec := if (CupSummarySeconds < 5) { 5 } else { CupSummarySeconds }
+        for (P -> State : PlayerStates):
+            ForceStopTrialsSideCamera(P, State)
+            State.Hud.ShowCupSummary(GetRunningCupLabel(State.Hud.Lang), State.CupResults, TotalSec)
+
+        var Remaining:int = TotalSec
+        loop:
+            # Nobody is reading any more once every rider has opened the main menu.
+            var IsAnyoneReading:logic = false
+            for (P : Playspace.GetPlayers()):
+                if (State := PlayerStates[P], State.Title.IsOpen = false):
+                    set IsAnyoneReading = true
+                    State.Hud.UpdateCupSummaryCountdown(Remaining)
+            if (IsRaceActive = false or IsAnyoneReading = false or Remaining <= 0):
+                break
+            Sleep(1.0)
+            set Remaining -= 1
+
+        if (IsRaceActive?):
+            set ModeSwitchActive = true
+            SwitchStageModeAsync(TrackGen, Playspace, ComputeStartSeedForCurrentPack(0, false), 1, false, track_archetype.AlpineRidge)
+            for (P : Playspace.GetPlayers()):
+                if (State := PlayerStates[P], State.HasOpenedStartModeMenu?):
+                    # The countdown takes the rider to the Origin; with the menu open it leaves the start to the menu.
+                    if (State.IsCountdown = false):
+                        OriginPos := vector3{Forward := 640.0, Left := ComputeOriginSlotLeft(State.SlotIndex), Up := 1595.0}
+                        OriginRot := MakeHorizontalDirectionRotation(vector3{Forward := 1.0, Left := 0.0, Up := 0.0})
+                        spawn { RunStartCountdownAsync(P, State, OriginPos, OriginRot) }
+                    if (State.Title.IsOpen = false):
+                        OpenTitleForPlayer(P, State, 3)
         set StagePodiumLocked = false
         set StageTransitionActive = false
 

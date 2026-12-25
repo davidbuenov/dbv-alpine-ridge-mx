@@ -1,48 +1,80 @@
 // =============================================================================
-// DBV Alpine Ridge MX — Official Game Guide (EN) · Chapter 5: What's New in v0.2.0
+// DBV Alpine Ridge MX — Official Game Guide (EN) · Chapter 5: What's New in v0.3.0
 // Copyright (c) 2026 David Bueno Vallejo and David Bueno Carmona
 // Built with DBV Unreal AI · https://github.com/davidbuenov/dbv-unreal-ai
 // =============================================================================
 #import "../styles.typ": *
 
-#tema(5, "What's New in Game Version v0.2.0", estado: "Done", modulos: ("v0.2.0", "Cups & Galleries", "Alpine Dark Glass", "Soundtrack", "Controls & Camera"))
+#tema(5, "What's New in Game Version v0.3.0", estado: "Done", modulos: ("v0.3.0", "Alpine Forest", "Cups", "Trials", "Volume & HUD"))
 
 #objetivo[
-  Summarise all gameplay, UI, audio, and stability improvements added in *DBV Alpine Ridge MX* version *v0.2.0* after the v0.1.0 baseline (15 December 2026). The full per-change record lives in `CHANGELOG.md` at the project root; every completed milestone is checked in to Lore as a restore point.
+  Summarise what changes in *DBV Alpine Ridge MX* version *v0.3.0* compared with v0.2.0. The full per-change record lives in `CHANGELOG.md` at the project root.
 ]
 
-== Title Screen, Cups, Illustrated Galleries, Soundtrack & Visible Version
+== Alpine Forest: the Ninth Mode
 
-- *Visible version number (`v0.2.0`)* — the single `GameVersion` constant in `front_end_ui.verse` displays the active version in the bottom-left corner of the Title Screen, in the *CREDITS* panel subtitle, and on the cover and running header of every page in this manual.
-- *Illustrated Game Modes gallery (9 cards)* — "GAME MODES" opens a widescreen carousel (`640 × 310 px`) of stylized 16:9 posters (`T_Mode_ArcadeMix` .. `T_Mode_WhoopsCanyon`) with a two-line description, bike and difficulty tags, `< >` arrows, dot indicators, and one-click "▶ PLAY THIS MODE".
-- *4 curated Cups + Freestyle Shuffle* — new visual "CUPS" gallery on the title screen (`T_Cup_Classic`, `T_Cup_Vertigo`, `T_Cup_Glacier`, `T_Cup_Extreme`) plus a dedicated *CUPS* tab in the in-race menu: *Classic Cup* (free), *Vertigo Cup* (3 stages or 180 coins), *Glacier Pro* (6 stages or 320 coins), and *Extreme Summit* (10 stages or 480 coins), plus free *NEW LAYOUT* shuffling with genuine procedural variation across all 8 archetypes.
-- *Original 8-track Soundtrack & Credits* — title-screen soundtrack gallery featuring 8 original tracks generated with Gemini plus the classic ambient track *Elec Altitude*, direct music/SFX toggles, and a Discover-compliant *CREDITS* panel.
+The path leaves the village, goes down to the valley floor and crosses a forest at ground level, with about 3900 snowy pines of several sizes, log cabins, bridges and jumps.
 
-== "Alpine Dark Glass" In-Race Menu & Clear Economy
+- *Four variants on the same path*: classic, treetop walkway, hills and jump after jump.
+- *Four checkpoints*, like every other mode.
+- *Leaving the path has a limit*: more than 2.2 s off the path takes the bike back to the last checkpoint. If you fall into a gap or under the road, you are back after 0.8 s.
+- *It also closes every cup*: it is stage 9 of Arcade Mix.
 
-The in-race modal (`garage_ui.verse`) was rebuilt around a centered `968 px` frame with uniform `button_quiet` tabs and a `3 px` gold active underline, symmetric `Fill × Fill` grids, a single highlighted "▶ BACK TO THE RACE" CTA, rock-solid gamepad/mouse navigation (persistent root canvas + `SetFocus` with no outside click-catcher trap), *RESPAWN AT CP*, and a top personal-best & medals summary card in *RECORDS*.
+== Cups with a Beginning and an End
 
 #tabla(
-  (1.25fr, 2.35fr),
-  [*Element*], [*What the player sees*],
-  [Coin badge], [Big gold "● 640 COINS" in the in-race menu header.],
-  [Upgrade button], ["UPGRADE · 100" when you can pay, "NEED 40 MORE" when you cannot, "MAX" at level 3/3.],
-  [Level pips], [●●○ next to each upgrade name.],
-  [Sport Bike], [Shows the coins still missing to unlock it (or unlocks free on Level 2 completion).],
-  [How to earn coins], [Checkpoint +40 · Tricks +30..150 · Medal +20 / +45 / +80 / +120.],
+  (1.2fr, 1.2fr, 1.1fr, 1.3fr),
+  [*Cup*], [*Starting difficulty*], [*Road width*], [*Medal times*],
+  [Classic Cup], [Normal], [Normal], [Normal],
+  [Vertigo Cup], [1 level ahead], [3% narrower], [3% shorter],
+  [Glacier Pro], [2 levels ahead], [6% narrower], [6% shorter],
+  [Extreme Summit], [3 levels ahead], [10% narrower], [10% shorter],
 )
 
-At the finish arch, the victory card breaks down coins earned from checkpoints, tricks, stage clear, and medal bonus, shows the updated wallet balance, and hints at the cheapest next upgrade.
+- *Nine stages and a summary*: after stage 9, a card shows the time, medal, points and faults of each stage, plus the totals. Then the Cups menu opens. Freestyle also ends after nine stages; single modes go on without end.
+- *Each level is a little tighter*: medal times drop another 0.5% per level, up to level 9.
+- *Trials and Grand Prix keep their width*, because they use fixed-size pieces.
+- *Records by cup and mode*: each combination keeps its own times, stunts and medals. Records start from zero because the tracks have changed; coins, upgrades, bikes, riders and cups are kept.
 
-== Riding Tuning, Clean Controls & Trials 2.5D Camera
+== Alpine Trials: 12 Layouts and Medals by Faults
 
-- *Tuned Turbo Nitro* — now triggered exclusively by #kbd("Q") (PC) or #kbd("B / ○") (gamepad), removing accidental firing on #kbd("RT / R2") throttle. `Alpine_VehicleBooster` is tuned to `1500` Forward Impulse (`ResetDelay = 0.4 s`, `1.4 s` pulse interval, `2100–2200 cm/s` speed cap) for strong, controllable boosts.
-- *Sport Bike jump & bike-state sync* — `Alpine_SportJumpBooster` tuned to `1750` Forward / `950` Upward Impulse (`ResetDelay = 0.4 s`) for a smooth forward jump parabola with zero mid-air stall, keeping `ActiveRidingBikeKind` strictly synced to the bike actually ridden.
-- *Reliable dismount recovery* — stepping off the bike mid-race ("NO BIKE!") runs `EnsurePlayerMountedOnBike` with a `3.5 s` anti-loop cooldown to return the rider mounted at the last checkpoint. In *Alpine Trials 2.5D*, a fixed `1150 cm` valley floor prevents false fall respawns on steep descents.
-- *Guaranteed Trials 2.5D camera restore* — `LS_TrialsSideCam` was trimmed 10 frames before sequence end with `ForceRestoreState` on `Alpine_TrialsCamSequence` plus unconditional `ForceStopTrialsSideCamera` cleanup on finish, restart, mode switch, and return to Title Screen so the side camera never locks after Level 3.
-- *Blocked native gamepad buttons & clean HUD* — #kbd("D-Pad ↑") (Inventory/Resources) and #kbd("D-Pad ←") (Place Marker/Waypoint) are blocked during gameplay via `Alpine_BlockInventoryInput` and `Alpine_BlockMarkerInput`; native vehicle health/shield/damage bars stay hidden via `Alpine_HUDController`.
+- *Moving obstacles*: lifts, seesaws that tip past the middle, moving islands and spinning logs.
+- *12 layouts*: four new ones and eight older ones, four of them with a moving obstacle. Twelve levels in a row in Trials mode visit them all.
+- *Medals by faults*: Platinum with 0 faults within the time, Gold with 0 faults, Silver with 2 at most, and Bronze for finishing.
+- *Brake assist*: hold the trick button (#kbd("Right Click") / #kbd("L2")) with the bike on the ground to stop quickly.
 
-== Alpine Trials Pine Logs & Full ES / EN Localization
+== More Track and Bigger Jumps
 
-- *Alpine Trials 2.5D balance logs* — 34 Fortnite Dojo pillars (`Trials_Log_01..34`, 57 × 57 × 384 cm) are laid in pairs as real pine logs along the Catmull-Rom deck curve (tops 6 cm above the slab). Floating `Trials_Stair_01..04` props are hidden to keep Trials bridges crisp.
-- *Spanish and English everywhere* — the title-screen language flags drive the Title Screen, Mode/Cups/Soundtrack galleries, in-race menu, HUD, unlock tutorials, and co-driver callouts.
+- *Six new sections*: banked spiral, two-level jump, ice tunnel, broken bridge, rock slalom and giant seesaw.
+- *More layouts*: Ridge, Glacier, Pass, Bridges and Whoops have six each, and none repeats until you have seen them all.
+- *Giant Ski Jumping*: the final jump starts from an 85 m tower, with six different stages such as Spiral Tower, Double Ski Jump and Long Flight.
+
+== HUD, Volume and Menus
+
+#tabla(
+  (1.15fr, 2.45fr),
+  [*New feature*], [*How it works*],
+  [Three HUD modes], [Minimal (time and turbo), Normal (default) and Full. Change it with #kbd("D-Pad ↑") or the inventory key, or in the in-race menu.],
+  [Music and effects volume], [Each press of the button goes through `OFF`, `MIN`, `MED` and `MAX`. `MED` is the default.],
+  [5-second countdown], [At the start of every stage or mode. "Restart stage" is still immediate.],
+  [Gamepad menus], [The focus stays on the button you just pressed, and buttons line up in two columns.],
+  [Separate key hints], [Keyboard and gamepad are shown on different lines.],
+)
+
+The HUD and volume choices are saved per player.
+
+== A More Controllable Bike
+
+- *Progressive Turbo*: it pushes little by little from the real speed up to a cap of 85, 90, 95 or 100 km/h by Turbo level. If you are already at the cap, it spends no charge.
+- *Engine upgrade with a real effect*: it adds 2 km/h per level to the Turbo cap.
+- *Clean respawn*: one single teleport and an exit at about 35 km/h, with no back-and-forth.
+- *Tricks depend on the flight*: a bump no longer gives a trick, and harder ones need more air time. Only a jump that lands on the track, on the bike, scores.
+- *Bike change*: the bike you leave goes back to its place and is no longer in the way at the start.
+
+== Credits
+
+Thanks to the beta testers of this version: Eduardo López Pérez, Iván Ayala Giráldez, David Bueno Carmona and Pablo Bueno Carmona.
+
+== Previous Version in Short (v0.2.0)
+
+v0.2.0 brought the four cups and Freestyle, the illustrated mode and cup galleries, the original eight-track soundtrack, the redesigned in-race menu, the coin breakdown at the finish, and the whole game in Spanish and English.

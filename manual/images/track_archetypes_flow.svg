@@ -8,7 +8,7 @@
     </marker>
   </defs>
   <rect width="860" height="365" rx="10" fill="#F8FAFC"/>
-  <text x="430" y="26" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#163A5F">7 Modular Archetypes, Alpine Village Corridor, Truss Arches &amp; Anti-Loop Safe Zones</text>
+  <text x="430" y="26" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#163A5F">9 Modular Archetypes, Alpine Village Corridor, Truss Arches &amp; Anti-Loop Safe Zones</text>
 
   <!-- Track Corridor Frame -->
   <rect x="20" y="40" width="820" height="190" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
@@ -41,7 +41,7 @@
   <text x="425" y="167" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="8.4" font-weight="700" fill="#15803D">CP 01–04 Safe Zone (~22 m)</text>
   <text x="425" y="179" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="7.8" fill="#166534">Teal Truss + Hanging CP Sign (3:2)</text>
   <text x="425" y="191" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="7.8" fill="#166534">BankRad=0 · Blue-&gt;Emerald LED mats</text>
-  <text x="425" y="203" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="7.8" fill="#166534">+55 cm respawn · 4-tick stabilization</text>
+  <text x="425" y="203" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="7.8" fill="#166534">One teleport · exit at ~35 km/h</text>
 
   <!-- Fork Gate & Labels -->
   <rect x="458" y="109" width="9" height="38" rx="2" fill="#F59E0B" stroke="#B45309" stroke-width="1"/>
@@ -63,13 +63,18 @@
   <text x="768" y="190" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="7.6" fill="#B91C1C">Scale 34 · ±27.5 m lateral</text>
   <text x="768" y="201" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="7.6" fill="#B91C1C">Granite cliff · No collision</text>
 
-  <!-- Bottom Left: 7 Stage Archetypes -->
+  <!-- Bottom Left: 9 Stage Archetypes -->
   <rect x="20" y="242" width="510" height="108" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.2"/>
-  <text x="34" y="260" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="700" fill="#163A5F">7 Interleaved Stage Archetypes (Mod[SafeLevel - 1, 7] in spline_math.verse)</text>
-  <text x="34" y="278" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">Lv 1: CRESTA ALPINA (Dirt/Gravel ridges)      ·   Lv 2: SKI JUMPING ALPINO (Twin mega-ramps + scoring)</text>
-  <text x="34" y="294" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">Lv 3: GRAND PRIX ALPINO (26 modular blocks)   ·   Lv 4: DESCENSO GLACIAR (Fast snow plunge &amp; step-downs)</text>
-  <text x="34" y="310" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">Lv 5: PUERTO DE MONTAÑA (Asphalt hairpins)   ·   Lv 6: PUENTES DEL ABISMO (Wood-plank S-bridges)</text>
-  <text x="34" y="326" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">Lv 7: CAÑÓN DE WHOOPS (Rhythm rollers)        ·   Chord slabs: 240 cm / 140 cm ramps · 14 cm seam overlap</text>
+  <text x="34" y="258" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="700" fill="#163A5F">9 Stage Archetypes = one cup (Mod[SafeLevel - 1, 9] in spline_math.verse)</text>
+  <text x="34" y="275" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">1: CRESTA ALPINA (Dirt ridges)</text>
+  <text x="270" y="275" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">2: SKI JUMPING ALPINO (85 m tower)</text>
+  <text x="34" y="291" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">3: TRIALS ALPINO 2.5D (12 layouts)</text>
+  <text x="270" y="291" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">4: GRAND PRIX ALPINO (modular asphalt)</text>
+  <text x="34" y="307" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">5: DESCENSO GLACIAR (Fast snow)</text>
+  <text x="270" y="307" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">6: PUERTO DE MONTAÑA (Asphalt hairpins)</text>
+  <text x="34" y="323" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">7: PUENTES DEL ABISMO (Wood bridges)</text>
+  <text x="270" y="323" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" fill="#1E293B">8: CAÑÓN DE WHOOPS (Rhythm rollers)</text>
+  <text x="34" y="339" font-family="Segoe UI, Arial, sans-serif" font-size="8.9" font-weight="700" fill="#15803D">9: BOSQUE ALPINO (ground-level forest path, about 3900 pines) · new in 0.3.0</text>
 
   <!-- Bottom Right: 5 Surfaces + GP Pool -->
   <rect x="542" y="242" width="298" height="108" rx="8" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.2"/>

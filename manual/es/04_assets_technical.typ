@@ -5,90 +5,113 @@
 // =============================================================================
 #import "../styles.typ": *
 
-#tema(4, "Referencia Técnica, Módulos Verse, Dispositivos y Assets", estado: "Completado", modulos: ("Verse", "Scene Graph", "PBR", "Audio/VFX", "Dispositivos", "Lore"))
+#tema(4, "Referencia Técnica: Módulos Verse, Dispositivos y Assets", estado: "Completado", modulos: ("Verse", "Scene Graph", "PBR", "Dispositivos", "Lore"))
 
 #objetivo[
-  Mantener la referencia de ingeniería definitiva de la versión *v0.5.0* (Fases 0–4 completas): los 6 módulos Verse Scene Graph de producción, todos los dispositivos Creative cableados en `MotocrossAlpino` (cámara Trials 78°, 6 disfraces de pilotos y 14 dispositivos de Audio/VFX), APIs y lecciones verificadas de UEFN 44.00, biblioteca PBR y registro de assets 3D.
+  Servir de referencia técnica de la *v0.3.0*: los siete módulos Verse, los datos guardados, los dispositivos Creative de `MotocrossAlpino`, las lecciones aprendidas con UEFN 44.10, los materiales y los assets.
 ]
 
-== Arquitectura Verse Implementada (`/UEFNBootcampVerseProject/AlpineMX/`)
+== Módulos Verse (`/UEFNBootcampVerseProject/AlpineMX/`)
 
-Los seis módulos de producción compilan limpios con `SolarisEditor.VerseSourceEditorSubsystem.BuildAll` (`[]` errores), llevan la cabecera DBV de 6 líneas y siguen el patrón *Scene Graph first* montados sobre la entidad raíz `AlpineTrackGenerator` en `(0, 0, 0)`:
-
-#tabla(
-  (1.6fr, 3.8fr),
-  [*Módulo Verse*], [*Responsabilidades Implementadas*],
-  [`spline_math.verse`], [Matemática pura `<computes>`/`<reads>` Catmull-Rom en `/Verse.org/SpatialMath` (LUF), *8 arquetipos intercalados* (`ResolveStageTheme`, `ResolveStageThemeWithMode`), `BuildAlpineTrialsProfile` (`BalanceLog`, `VerticalLoop`, `SteelBeam`, `trials_loop_data`), `StageParTimeSec`, corredor Aldea + `Ice House Hut B`, `SkiJumpZones`, 23 piezas `ModularRoadPieces` para `AlpineGrandPrix`, `ForkControlPoints` Nv 3+, zonas seguras rectas de ~22 m y avisos `Callouts`.],
-  [`track_generator_component.verse`], [Componente Scene Graph que genera/destruye losas `MyBox` alineadas por cuerda (`SegmentStepCm = 240`, `RampStepCm = 140`, `SeamOverlapCm = 14`), `RebuildTrackWithMode`, troncos octogonales de pino, looping helicoidal de 36 losas (`MakeShortestRotationBetween` con signo exacto), viga I metálica, 5 superficies, Arcos Truss Unificados (`SALIDA`, `CP 01–04`, `META`) + bifurcaciones ámbar, cambio LED azul-esmeralda y `SM_Gorila_Kaiju` dinámico en meta.],
-  [`progression_state.verse`], [Perfil `<persistable>` `alpine_player_profile` y `alpine_level_record` (`BestMedalTier`) en `weak_map(player, alpine_player_profile)`: monedero (`180` iniciales), 4 curvas de mejora (`Speed`, `Turbo`, `Control`, `Tricks`), desbloqueo `Sport Bike` (`240` Monedas o Nv 2), `EvaluateStageMedal` global (`Bronce`/`Plata`/`Oro`/`Platino`) y bonificaciones, 6 especialidades de pilotos, catálogo de 5 trucos, `SeenTutorialMask`, límites antibola de nieve MP y ordenación Top 6 de Doble Clasificación.],
-  [`garage_ui.verse`], [Modal compacto autoajustable aislado en `/UnrealEngine.com/Temporary/SpatialMath` (`vector2`, `player_garage_modal`, `ui_input_mode.All`, `ZOrder = 50`, `button_quiet`, marcos `Fill × Fill` y velo oscuro) abierto al entrar y con `[B]` mediante `garage_ui_delegate`: Pestaña 3 (*MODO* — Arcade Mix vs. 8 Arquetipos + Reinicio Rápido), Pestaña 0 (*MEJORAS*), Pestaña 1 (*PILOTOS* + `MI SKIN`) y Pestaña 2 (*RÉCORDS* con Medallas y Fallos).],
-  [`race_hud.verse`], [HUD no intrusivo con método `SetHudVisible(logic)` que deja despejada la esquina superior derecha para el minimapa nativo: modo/nivel/arquetipo, `FALLOS` y tiempo Oro, banda de piloto/moto/monedas/trucos, barra `RUTA A LA CIMA`, Co-Driver, medidor Ski Jumping, barra Turbo Nitro, píldora de combo aéreo, banner `AnimateUnlockTutorial`, avisos y tarjeta de victoria `T_WinnerTrophy` (~6 s) con Medalla y Rango Doble.],
-  [`race_manager_component.verse`], [Componente Scene Graph implementando `garage_ui_delegate`: dirige el bucle Solo/MP, sincroniza `GrandPrixPool`, 5 `MapIndicators`, `TrialsCamera` (78°), 6 `RiderDisguises`, `TurboModulator`, 3 `input_trigger_device`, impulso de looping 360° (`UpdateLoopBoostTracking`), combos aéreos y Ski Jumping, 14 dispositivos Audio/VFX de Fase 4.1 (música, 5 SFX, fuegos/confeti, chispas/polvo, nieve móvil y 3 auras), reaparición antibucle, Medallas, Doble Clasificación y escalado `DifficultyLevel + 1`.],
-)
-
-== Dispositivos Creative Activos y Organización en el Outliner (`MotocrossAlpino`)
-
-Solo las capacidades que Scene Graph aún no cubre nativamente se conectan mediante dispositivos `@editable` organizados en carpetas limpias:
+Los siete módulos compilan sin errores y cuelgan de la entidad `AlpineTrackGenerator`, en `(0, 0, 0)`:
 
 #tabla(
-  (1.5fr, 1.35fr, 2.55fr),
-  [*Carpeta / Dispositivo*], [*Clase de Dispositivo*], [*Configuración Verificada y Rol en Ejecución*],
-  [`Gameplay/Phase4` (14 disp.)], [`radio_device`, 5× `audio_player_device`, 5× `vfx_spawner_device`, 3× `visual_effect_powerup_device`], [`Alpine_RadioMusic` (`ELEC ALTITUDE`); `SFX_Checkpoint`, `Nitro`, `TrickLanding`, `Fault`, `Victory` (`Instigator Only`, sin espacialización); `VFX_FinishFireworks`, `FinishConfetti`, `CheckpointBurst`, `LandingBurst`, `AmbientSnow`; auras `VFX_NitroAura`, `SnowAura`, `TrickFlash`.],
-  [`Gameplay/Phase3` (12 disp.)], [`gameplay_camera_fixed_angle_device`, `movement_modulator_device`, 3× `input_trigger_device`, 6× `disguise_device` + reserva], [`Alpine_TrialsCamera` (cámara lateral 78°); `TurboModulator` (velocidad pasiva, Nitro y loop 360°); `TurboInput` / `TrickInput` / `GarageInput`; `RiderDisguises[0..5]` (cambio visible de personaje por piloto, sin rotura por daño/ataque) + `TeamUniformDisguise`.],
-  [`Gameplay/Spawners`], [`vehicle_spawner_dirtbike_device`, `vehicle_spawner_sportbike_device`], [Flotas de motos en `Alpine_Origin_Pad` (`Dirt Bike` + `Sport Bike` con turbo Shift), enlazadas vía `AgentEntersVehicleEvent` y `AssignDriver`.],
-  [`Gameplay/RiderPaddock`], [6× `character_device`], [Escaparates 3D interactivos de *Burnoff*, *Control*, *Hairpin*, *Jade Racer*, *Overtaker* y *Alpine Ace* (`EnableCharacterCollision = False`, dispara `PlayEmote()` + cambio real de personaje).],
-  [`Alpine_MapController` y 5× `Device_MapIndicator_V2`], [Minimapa y Balizas], [`MapController` en `(54000, 0, -500)` (`Size = 240`, `Height = 35`, malla oculta en juego); 4 indicadores `CP` + 1 `META` teletransportados en cada etapa.],
-  [`Alpine_RaceManager`, `AlpineRaceCP_01..04`, `Alpine_HUDController`], [Aislamiento de Carrera y HUD], [`Device_RaceManager_V2` silenciado (los 7 flags nativos a `False`); 4 checkpoints estacionados; `Alpine_HUDController` + `IslandSettings0` ocultan interfaz BR.],
-  [`GrandPrixPool` (26 actores)], [`creative_prop` (`CRG_Racetrack`)], [Bloques modulares de asfalto `Racetrack Gallery E` (`bIsSpatiallyLoaded = false`), mostrados exclusivamente en etapas `GRAND PRIX ALPINO`.],
+  (auto, 1fr),
+  [*Módulo*], [*Qué hace*],
+  [`spline_math.verse`], [Matemática de las pistas: 9 arquetipos y sus trazados, tramos nuevos, perfiles de Trials, Ski Jumping, Grand Prix y Bosque, tiempo de referencia (Par), dificultad y anchura por copa, zonas seguras y avisos del copiloto.],
+  [`track_generator_component.verse`], [Construye y borra la pista: losas alineadas, troncos, looping, obstáculos móviles, superficies, arcos, bifurcaciones y `SM_Gorila_Kaiju` en la meta.],
+  [`race_manager_component.verse`], [Dirige la partida: cuenta atrás, checkpoints, caídas, turbo, trucos, Ski Jumping, copas y su resumen, cambio de moto, audio, efectos y multijugador.],
+  [`progression_state.verse`], [Datos guardados y reglas: monedas, mejoras, medallas, copas, récords por copa y modo, música, volumen, HUD, pilotos y trucos.],
+  [`race_hud.verse`], [HUD de carrera con sus tres modos, avisos, tarjeta de victoria, resumen de copa y traducción de los textos.],
+  [`garage_ui.verse`], [Menú en carrera con cinco pestañas: modo, copas, garaje, pilotos y récords.],
+  [`front_end_ui.verse`], [Portada, galerías de modos, copas y música, idioma, ayuda y créditos. Contiene `GameVersion`.],
 )
 
-== APIs de UEFN 44.00 y Lecciones de Producción Verificadas
+== Datos Guardados
+
+UEFN admite *6 variables persistentes por isla* y el juego usa las seis:
 
 #tabla(
-  (1.75fr, 1.25fr, 2.4fr),
-  [*API / Restricción*], [*Módulo / Herramienta*], [*Regla de Producción Verificada*],
-  [`/Verse.org/SpatialMath` vs. Temporary], [Verse Math / UI], [Usar coordenadas LUF (`Forward`, `Left`, `Up`) en lógica 3D y aislar `/UnrealEngine.com/Temporary/SpatialMath` (`vector2`) exclusivamente en `race_hud.verse` y `garage_ui.verse`.],
-  [Rotación Exacta en Looping 360°], [`spline_math.verse`], [Emplear `MakeShortestRotationBetween` (nunca `ArcCos` sin signo) en loopings verticales de 360° para que las losas invertidas mantengan tangentes suaves sin volteos.],
-  [`audio_player_device.Play(Agent)`], [`/Fortnite.com/Devices`], [Configurar `Can Be Heard By = Instigator Only`, `Play Location = Instigating Player` y desactivar espacialización/atenuación ofrece SFX arcade nítidos en todo el kilómetro de pista.],
-  [`vfx_spawner_device` y `visual_effect_powerup_device`], [`/Fortnite.com/Devices`], [Combinar `TeleportTo[transform]` + `Restart()` en `vfx_spawner_device` reutilizables con `visual_effect_powerup_device.Pickup(Agent)` ocultos logra auras limpias sin objetos flotantes.],
-  [UI Compacta con `button_quiet`], [`/Fortnite.com/UI`], [Evitar fondos de tamaño fijo tras botones de UEFN; usar `button_quiet` con textos cortos en contenedores `Fill × Fill` y ocultar el HUD (`SetHudVisible(false)`) con el modal abierto.],
-  [Cambio Real con 6× `disguise_device`], [`CreativeDeviceSubsystem`], [Desactivar `DisguiseBreaksOnAttack` y `DisguiseBreaksOnDamaged` en cada `disguise_device` permite aplicar `ApplyDisguise(Player)` al elegir piloto y restaurar con `RemoveAnyDisguise(Player)`.],
-  [World Partition y Guardado Único], [`AssetToolset` / `Lore`], [Marcar `bIsSpatiallyLoaded = false` en los `creative_prop` referenciados desde Scene Graph y guardar UNA SOLA VEZ por hito con `SaveAsset("/UEFNBootcampVerseProject/MotocrossAlpino")`.],
+  (1.6fr, 2.6fr),
+  [*Variable*], [*Contenido*],
+  [`AlpinePlayerProfiles`], [Monedas, mejoras, moto, piloto y progreso.],
+  [`AlpineTrackPackPrefs`], [Copa elegida.],
+  [`AlpineAudioPrefs`], [Música y efectos encendidos o apagados.],
+  [`AlpineHudPrefs`], [Modo de HUD y volumen de música y efectos.],
+  [`AlpineMusicPrefs`], [Canción elegida y canciones desbloqueadas.],
+  [`AlpineLanguagePrefs`], [Español o inglés.],
 )
 
-== Biblioteca de Materiales PBR y Arcos (`/UEFNBootcampVerseProject/AlpineMX/Materials/`)
+#atencion[
+  Los datos publicados solo admiten cambios compatibles. No cambies `alpine_player_profile` de forma incompatible: los jugadores de la v0.2.0 perderían su progreso. Cualquier preferencia nueva va dentro de una clase que ya exista.
+]
+
+== Dispositivos Creative (`MotocrossAlpino`)
 
 #tabla(
-  (1.9fr, 1.2fr, 2.3fr),
-  [*Material / Instancia*], [*Categoría*], [*Rol en `MotocrossAlpino`*],
-  [`M_Alpine_Base` -> `MI_Alpine_Dirt`, `SnowTrack`, `Asphalt`, `Gravel`], [Superficies de Pista], [Shader maestro PBR procedural (`NOISEFUNCTION_GradientALU`/`ValueALU`) para las 4 superficies spline.],
-  [`M_Alpine_WoodPlanks`], [Madera / Troncos], [Tablas de cedro estilo Carrera aplicadas en `PrecisionBridge`, salidas de aldea y troncos octogonales de `AlpineTrials`.],
-  [`MI_Alpine_Support`, `Ramp`, `SnowValley`], [Pista y Bioma], [Pilares verticales de granito, rampas/bordes de alto contraste y nieve del valle (`Z = 0`).],
-  [`MI_Alpine_Origin`, `Finish`, `CheckpointCleared`], [LEDs y Tapices], [Estado azul pendiente -> esmeralda superado en raíles y tapices de checkpoint, más plataforma dorada de meta.],
-  [`M_Alpine_ArchBanner` -> `MI_Arch_Start`, `Finish`, `CP`, `CP01..04`, `Pillar`], [Carteles Oficiales], [Carteles con proporción exacta (`16:9`, `3:2` colgantes `CP 01–04`, `2:3` pilares) y enmascarado `|VertexNormalWS.Z| >= 0.5`.],
-  [`MI_Arch_TrussMetal`, `NavyPanel`, `TealPanel`], [Estructuras y Viga I], [Aluminio cepillado suave (`NormalStrength = 0`) para arcos y viga I de `155 cm` en `AlpineTrials`, azul marino y verde esmeralda.],
+  (1.7fr, 2.8fr),
+  [*Dispositivos*], [*Para qué sirven*],
+  [42 de audio], [8 canciones, la radio y 5 efectos, con una versión por volumen (`MIN`, `MED`, `MAX`).],
+  [5 `vfx_spawner_device` y 3 auras], [Fuegos, confeti, chispas, polvo y nieve; auras de Nitro, nieve y truco.],
+  [`Alpine_VehicleBooster` y `Alpine_SportJumpBooster`], [Placas de impulso que se mueven bajo la moto para el turbo y el salto.],
+  [`input_trigger_device`], [Turbo, trucos, menú y HUD. Otros bloquean el inventario y el marcador nativos.],
+  [Generadores de `Dirt Bike` y `Sport Bike`], [Motos de la plataforma de salida.],
+  [6 `character_device` y 6 `disguise_device`], [Pilotos de la salida y cambio real de personaje.],
+  [`Alpine_TrialsCamSequence`], [Cámara lateral de Trials 2.5D.],
+  [`Alpine_MapController` y 5 indicadores], [Minimapa, checkpoints y meta.],
+  [`Alpine_HUDController` y `Alpine_RaceManager`], [Ocultan el HUD nativo de Fortnite.],
+  [`GrandPrixPool` (26 `creative_prop`)], [Bloques de asfalto de `GRAND PRIX ALPINO`, ocultos en los demás modos.],
 )
 
-== Niveles, Control de Versiones y Registro de Assets 3D
+== Lecciones de UEFN 44.10
 
 #tabla(
-  (1.3fr, 1.25fr, 1.65fr, 1.6fr),
-  [*Asset / Sistema*], [*Origen*], [*Ruta en UEFN*], [*Notas Técnicas Verificadas*],
-  [`MotocrossAlpino`], [Nivel Activo UEFN], [`/UEFNBootcampVerseProject/MotocrossAlpino`], [Isla alpina activa; compila (`BuildAll = []`) y valida limpia. Protegida por `Lore` URC.],
-  [`Carrera`], [Referencia Heredada], [`/UEFNBootcampVerseProject/Carrera`], [Prototipo urbano inicial intacto; inspiración para props de circuito y madera.],
-  [`MyBox`], [Malla del Proyecto], [`/UEFNBootcampVerseProject/Meshes/MyBox`], [100×100×100 cm, pivote inferior central `Z = 0`, casco convexo de 8 vértices (`BlockAll`) para losas, troncos, looping 360°, pilares y arcos.],
-  [`SM_Gorila_Kaiju`], [Tripo `retopology v2.0`], [`.../GorilaKaiju/model/StaticMeshes/SM_Gorila_Kaiju`], [Retopologizado de 1,49M a *29.715 tris* (`44,7 MB` estimados) con mapas PBR horneados. Generado dinámicamente junto a `META` (`Scale = 34`, `Collidable = false`).],
-  [Aldea, Túnel y Props], [Prefabs Fortnite / Hera], [`AlpineWorld/Village` y `Landmarks`], [Cabañas alpinas (`MainLodge`, `CozyCabin`, `StiltedCabin`, `Watchtower`), túnel `Ice House Hut B`, `Tirewall_01`/`A`, `StreetLight_Yellow`, `Prop_Racetrack_Flag`, `Frozen_Waterfall`, `Cliff_Boreal_Arch`.],
-  [`T_WinnerTrophy`], [Textura del Proyecto], [`/davidbuenov@fortnite.com/UEFNBootcampVerseProject/Dia4`], [Mostrada en la tarjeta de victoria (~6 s) junto a la Medalla y la Doble Clasificación.],
+  (1.7fr, 3fr),
+  [*Tema*], [*Regla comprobada*],
+  [Coordenadas], [LUF (`/Verse.org/SpatialMath`) para la lógica 3D; `/UnrealEngine.com/Temporary/SpatialMath` solo para la interfaz.],
+  [Velocidad de la moto], [Una moto conducida ignora `movement_modulator_device`. El turbo funciona con una placa de impulso.],
+  [Volumen], [Verse no puede cambiarlo: hace falta un dispositivo por volumen.],
+  [Sonidos por jugador], [`Can Be Heard By = Instigator Only` y sin espacialización.],
+  [Looping], [`MakeShortestRotationBetween`; nunca `ArcCos` sin signo.],
+  [Cambio de moto], [Bajar al piloto de la moto antigua antes de sentarlo en la nueva, un momento después.],
+  [Props controlados por Verse], [`bIsSpatiallyLoaded = false`.],
+  [Texturas], [Tamaño potencia de dos. Los pósteres usan `StretchToPowerOfTwo`.],
+  [Guardado], [Una sola vez al terminar cada tarea.],
 )
 
-== Documentación Bilingüe y Comandos de Compilación PDF (`v0.5.0`)
+== Materiales (`AlpineMX/Materials/`)
 
-Este manual mantiene paridad completa en inglés y español (`dbv-unreal-ai/docs/manual/en/` y `dbv-unreal-ai/docs/manual/es/`) desde un único punto de entrada `main.typ` + `styles.typ`:
+#tabla(
+  (2fr, 2.4fr),
+  [*Material*], [*Uso*],
+  [`MI_Alpine_Dirt`, `SnowTrack`, `Asphalt`, `Gravel`], [Superficies de pista, instancias de `M_Alpine_Base`.],
+  [`M_Alpine_WoodPlanks`], [Puentes, salida de la aldea y troncos.],
+  [`MI_Alpine_Support`, `Ramp`, `SnowValley`], [Pilares, rampas y nieve del valle.],
+  [`MI_Alpine_Origin`, `Finish`, `CheckpointCleared`], [Luces de los arcos: azul pendiente y esmeralda superado.],
+  [`M_Alpine_ArchBanner` y sus `MI_Arch_*`], [Carteles de salida, checkpoints y meta.],
+  [`MI_Arch_TrussMetal`], [Estructura de los arcos y viga de Trials.],
+)
+
+== Niveles y Assets
+
+#tabla(
+  (1.4fr, 3fr),
+  [*Asset*], [*Notas*],
+  [`MotocrossAlpino`], [Único nivel del juego.],
+  [`MyBox`], [Cubo de 1 m con colisión, base de losas, troncos, pilares y arcos.],
+  [`SM_Gorila_Kaiju`], [Gorila de la meta, generado con Tripo y reducido a 29.715 triángulos.],
+  [Bosque PCG], [Unos 3900 pinos nevados de varios tamaños.],
+  [Aldea, túnel y props], [Assets de Fortnite: cabañas, `Ice House Hut B`, neumáticos, farolas, banderas y cascada.],
+  [`T_Mode_*` y `T_Cup_*`], [Pósteres de los modos y las copas.],
+  [`SW_Music_*`], [Ocho canciones originales generadas con Gemini.],
+  [`T_WinnerTrophy`], [Trofeo de la tarjeta de victoria.],
+)
+
+== Compilar este Manual
+
+El manual existe en español e inglés, con edición de jugador y de desarrollo. Los cuatro PDF se generan en `dist/`:
+
 ```powershell
-# Compilar ediciones PDF de Desarrollo y Jugador (EN y ES) en dist/
-typst compile main.typ dist/alpine-ridge-mx-en-dev.pdf    --input lang=en --input version=dev
-typst compile main.typ dist/alpine-ridge-mx-en-player.pdf --input lang=en --input version=player
-typst compile main.typ dist/alpine-ridge-mx-es-dev.pdf    --input lang=es --input version=dev
-typst compile main.typ dist/alpine-ridge-mx-es-player.pdf --input lang=es --input version=player
+.\build.ps1 -Lang es
+.\build.ps1 -Lang en
 ```

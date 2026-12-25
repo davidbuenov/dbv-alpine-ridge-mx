@@ -12,7 +12,7 @@ Alpine motocross for Fortnite, for one to four players, built with **UEFN and Ve
 
 ## The game
 
-- 8 stage styles, from Ski Jumping to side-view Alpine Trials 2.5D, plus Arcade Mix, which chains them all.
+- 9 stage styles, from Ski Jumping to side-view Alpine Trials 2.5D and the Alpine Forest, plus Arcade Mix, which chains them all.
 - 4 cups that change the layouts of every style, and an endless Freestyle mode.
 - Rechargeable nitro, five aerial tricks that chain, bike upgrades and six riders with their own perks.
 - Medals, personal records and progress saved between sessions.

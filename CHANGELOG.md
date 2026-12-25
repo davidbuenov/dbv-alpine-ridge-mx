@@ -3,10 +3,113 @@
 All notable changes to the island, one section per version (newest first).
 Each completed task is checked in to Lore (UEFN revision control) as a restore point.
 
-## [0.2.0] — in progress
+## [0.3.0] — 2026-12-24 — published
 
-> Status 2026-12-18: all items below compile cleanly (`BuildAll = []`); pending final playtest verification, PDF rebuild and Lore check-in.
-> Still to do for 0.2.0: playtest verification, optional `T_Cup_Freestyle` poster, rebuild the EN / ES manual PDFs, memory calc & Lore check-in.
+> Compiles cleanly; partly playtested. Includes everything from the internal 0.2.1 milestone.
+> Still to test: the items marked "not playtested yet" or "in testing", multiplayer, and a profile saved in 0.2.0.
+
+### Added
+- **Bilingual manual for 0.3.0 (Guide v0.7.0):** chapters 0 to 5 and the diagrams updated in Spanish and English, and the
+  four PDFs (Player and Developer editions) built in `dbv-unreal-ai/docs/manual/dist/`.
+- **Three HUD modes (0.3.0, T09):** Minimal (time and turbo), Normal (default; plus faults, progress, position and short
+  co-driver calls; keys only before the start line) and Full. Changed with Toggle Inventory (D-Pad Up) or in the in-race
+  menu, and saved per player.
+- **5-second start countdown** on every new stage or mode: the rider waits at the Origin with locked controls and gets on
+  the bike on the last second. RESTART STAGE stays immediate. It also says that bike and rider can still be changed.
+- **A bike picked at the paddock is saved** as the selected bike (before, it only lasted one stage).
+- **Moving Trials obstacles (0.3.0, T11, in testing):** lifts, seesaws that tip past the middle, moving islands and
+  off-axis spinning logs. Four new layouts mix them with the 360° loop, beams and logs, and four of the eight older
+  layouts gain one moving obstacle. In Trials mode, 12 levels in a row now visit all 12 layouts (before, 4 of 8 per cup),
+  so every cup has different Trials stages than in 0.2.0.
+- **Six new track sections (0.3.0, T12-T13, in testing):** banked spiral, two-level jump, ice tunnel, broken bridge, rock
+  slalom and giant seesaw. Ridge, Glacier, Pass, Bridges and Whoops get two new layouts each (six in total), with no section
+  twice in a row, and every mode visits all its layouts before repeating one. Cup stages are no longer the same as in 0.2.0.
+- **Trials brake assist (in testing):** holding the trick button (L2 / LT / right click) on the ground stops the bike quickly.
+- **Alpine Forest, ninth mode (0.3.0, T14-T18, not playtested yet):** the road leaves the village, goes down to the valley
+  floor and crosses a forest at ground level: 1494 trees, bushes and rocks placed in the level, 25 log cabins (12 before the
+  forest, 13 along the finish straight), two bridges, three jumps, rollers and four checkpoints. Four
+  variants on the same path: classic, treetop walkway, hills and jump after jump. Leaving the path or falling off the walkway
+  for more than 2.2 s returns the rider to the checkpoint. It is also the ninth stage of Arcade Mix. Own poster
+  (`T_Mode_AlpineForest`).
+- **Cup summary (0.3.0, not playtested yet):** Arcade Mix ends after its nine stages instead of going on with level 10. A
+  card shows time, medal, points and faults of each stage plus the totals, and then the Cups menu opens with stage 1
+  ready. Freestyle also ends after nine stages; single modes go on without end.
+- **Music and SFX volume (0.3.0, not playtested yet):** the two audio buttons go OFF, MIN, MED and MAX, saved per player.
+  MED is the default and about twice as loud as the music before; MIN is the old volume. Every sound has one device per
+  volume, because Verse cannot change the volume of a device.
+- **Beta testers in the credits.**
+### Changed
+- **`GameVersion` is now `0.3.0`** (title screen and credits). The title card and the Arcade Mix start message say 9 stages.
+- **Forest poster texture** (`T_Mode_AlpineForest`) uses a power-of-two size, like the other posters.
+- **Harder tracks in each cup (0.3.0, not playtested yet):** Vertigo, Glacier and Extreme start as if they were 1, 2 and 3
+  levels ahead of the Classic Cup (narrower road, bigger curves and jumps), and their road is also 3 / 6 / 10 % narrower
+  (not in Trials or Grand Prix). Layouts do not change. Limits checked for 12 levels of every cup and mode.
+- **Dense forest (0.3.0, not playtested yet):** a PCG forest of about 3900 snowy pines of several sizes, with giants behind,
+  covers about 60 % of the Alpine Forest route. It thins out at both ends, towards the village and the finish.
+- **Shorter medal times by cup and level (0.3.0, not playtested yet):** Vertigo -3 %, Glacier -6 % and Extreme -10 %, plus
+  0.5 % less per level up to level 9. Applies to every mode; the start message and the HUD show the new times.
+- **Giant Ski Jumping (0.3.0, in testing):** the final jump starts from an 85 m tower, with a steep chute, a 45-48 m gap and a
+  steep landing hill (about 90 m of flight by calculation). The first jump has a 28 m gap. The chute guarantees the takeoff
+  speed. Six different stages: The Long Climb, Spiral Tower, Double Ski Jump, Long Flight (60 m gap), Bridges in the Sky,
+  and Slalom and Double Spiral. The name shows at the start.
+- **Pine in the middle of the road:** a big pine stood at the end of the valley, before the finish of the longest stages.
+- **Music at the start (in testing):** the saved song waits for the player's character before it starts, and starts again the
+  first time the player leaves the menu, because a song started while loading was silent.
+- **English flag:** the language selector shows the real Union Flag (`T_Flag_UK`); the old one looked like Iceland's.
+- **Longer village exit (0.3.0):** the start straight is 16 m longer in the 3D modes and Ski Jumping, so the banked spiral no
+  longer crosses the last cabins of the village street.
+- **Records by cup and mode, starting from zero (0.3.0):** each cup and mode keeps its own times, stunts and medals (before,
+  level 3 of every mode shared one record). Records from 0.2.0 are not kept, because their tracks no longer exist. Coins,
+  upgrades, bikes, riders and cups stay.
+- **Trials medals go by faults (0.3.0, T10):** Platinum = 0 faults within the target time, Gold = 0 faults, Silver = up to 2,
+  Bronze = finish. The HUD shows the medal still within reach.
+- **Menu navigation:** every menu keeps the focus on the button just pressed, and going back returns to the button that
+  opened the panel (before, it always jumped to PLAY or to the tab). Gallery arrows sit in the same row as PLAY and BACK,
+  and CREDITS moved from the corner into the side list.
+- **In-race menu laid out for the gamepad:** buttons fill the whole width of their card and line up in two equal columns
+  (modes, cups, garage, riders, records). BACK TO THE RACE sits right below the content, above the footer shortcuts.
+  When the gamepad skips a row, the menu moves the focus back to it. The focused button turns white.
+- **Progressive Turbo:** small pushes from the bike's real speed up to a cap of 85 / 90 / 95 / 100 km/h by Turbo level
+  (90 at most in multiplayer), without the hidden 2.4x pad multiplier. No charge is spent when already at the cap.
+- **Sport Bike jump** always keeps the current speed (before, a slow or stopped bike was thrown forward at 63 km/h)
+  and also works when stopped.
+- **Tricks depend on the flight (player feedback):** a bump no longer gives a trick, and harder tricks need more air time
+  as well as the Stunt kit level.
+- **Key hints split by device:** keyboard and gamepad on separate lines. "[B / Q] TURBO" was read as B on the keyboard,
+  which opens the menu.
+### Fixed
+- **Alpine Forest jumps (0.3.0, not playtested yet):** the gap opened after the crest of the ramp and the bike dived under
+  the landing. It now opens at the crest and is shorter. Whoever falls into a gap or gets under the road returns to the
+  checkpoint after 0.8 s, with a fault (before, there was no way out).
+- **Old bike left in the middle of the start after changing bikes (not playtested yet):** a bike without a rider goes back
+  to its spawner when another one is picked and at the start of every stage.
+- **Broken symbols in menus and key hints:** the check mark showed as "�"; it, the padlock and the PlayStation cross now
+  use plain text or a character every font has.
+- **Falls and respawns scored as tricks or big flights (player feedback):** a jump only scores when the bike lands upright
+  on the track and holds it for a moment; the drop after a respawn never counts.
+- **Respawn back-and-forth and launched exit:** one single teleport and a controlled exit at about 35 km/h
+  (almost still at the Origin) instead of 3-6 teleports that kept the fall speed.
+- **Misleading "BIKE EQUIPPED" message mid-race:** it now says the bike changes on the next stage or with RESTART STAGE.
+- **Garage bike change did nothing while riding:** the rider is taken off the old bike before being seated on the new one.
+- **Endless points by jumping on foot (reported by players):** tricks, air time and ski jumps only score on a bike;
+  leaving the bike in mid-air loses the pending combo.
+- **Bike launched at 1,000-1,600 km/h when a stage started (player video):** each respawn kept that speed, so whole
+  stages were "cleared" in the air. A bike above 252 km/h is now swapped for a new one at the last checkpoint, with no
+  fault, and nothing scores at that speed.
+- **Bike running away without its rider when a stage changed with a new bike selected:** the old bike goes back to its
+  spawner and the rider mounts the new one a moment later, instead of changing seats in the same tick.
+- **Points by repeating the same jump after a fall:** a landing only scores further along the track than the last scored one.
+- **Checkpoints and finish counted while falling below the track:** they now require riding a bike at deck height.
+- **Points while falling off the track:** the combo is lost as soon as the bike leaves the track, and a ski jump only scores
+  with the wheels on the hill (before, falling past its height was enough).
+- **Engine upgrade had no effect on the bike:** it now raises the turbo top speed by 2 km/h per level (106 km/h at most, 90 in
+  multiplayer). Pad pushes at normal speed were tried and switched off (`EnginePushEnabled`): they left a yellow trail.
+### Removed
+- **Old `Carrera` level** (first urban prototype), its actors and its HLOD layer. Nothing in the island used them.
+### Known issues
+- **Rider speed perks still have no effect on the bike** (same as 0.2.0).
+
+## [0.2.0] — December 2026 — published
 
 ### Added
 - **Visible Game Version (`v0.2.0`) in Title Screen, Credits & Manual:** centralized `GameVersion<public>:string = "0.2.0"`

@@ -68,6 +68,57 @@ GetPlayerAudioPref<public>(Player:player):alpine_audio_pref =
 SavePlayerAudioPref<public>(Player:player, MusicOn:logic, SfxOn:logic):void =
     if (set AlpineAudioPrefs[Player] = alpine_audio_pref{MusicOn := MusicOn, SfxOn := SfxOn}) {}
 
+# The audio buttons go OFF -> MIN -> MED -> MAX -> OFF. Returns 0 for OFF.
+GetNextVolumeLevel<public>(IsOn:logic, Level:int)<computes>:int =
+    if (IsOn = false):
+        1
+    else if (Level >= 3):
+        0
+    else:
+        Level + 1
+
+GetVolumeName<public>(IsOn:logic, Level:int)<computes>:string =
+    if (IsOn = false):
+        "OFF"
+    else if (Level = 1):
+        "MIN"
+    else if (Level = 3):
+        "MAX"
+    else:
+        "MED"
+
+# Persistent per-player HUD mode: 0 = Minimal, 1 = Normal (default), 2 = Full.
+# It must be a class: the limit of 3 non-class persistent weak_maps is already used.
+alpine_hud_pref<public> := class<final><persistable>:
+    HudMode<public>:int = 1
+    # Volume: 1 = MIN, 2 = MED (default), 3 = MAX. It is here because all 6 persistent maps allowed are in use.
+    # OFF stays in alpine_audio_pref.
+    MusicLevel<public>:int = 2
+    SfxLevel<public>:int = 2
+
+var AlpineHudPrefs<public>:weak_map(player, alpine_hud_pref) = map{}
+
+GetPlayerHudMode<public>(Player:player):int =
+    if (Pref := AlpineHudPrefs[Player], Pref.HudMode >= 0, Pref.HudMode <= 2):
+        Pref.HudMode
+    else:
+        1
+
+SavePlayerHudMode<public>(Player:player, HudMode:int):void =
+    Levels := GetPlayerVolumeLevels(Player)
+    if (set AlpineHudPrefs[Player] = alpine_hud_pref{HudMode := HudMode, MusicLevel := Levels(0), SfxLevel := Levels(1)}) {}
+
+# (music, SFX), each one 1..3.
+GetPlayerVolumeLevels<public>(Player:player):tuple(int, int) =
+    if (Pref := AlpineHudPrefs[Player], Pref.MusicLevel >= 1, Pref.MusicLevel <= 3, Pref.SfxLevel >= 1, Pref.SfxLevel <= 3):
+        (Pref.MusicLevel, Pref.SfxLevel)
+    else:
+        (2, 2)
+
+SavePlayerVolumeLevels<public>(Player:player, MusicLevel:int, SfxLevel:int):void =
+    HudMode := GetPlayerHudMode(Player)
+    if (set AlpineHudPrefs[Player] = alpine_hud_pref{HudMode := HudMode, MusicLevel := MusicLevel, SfxLevel := SfxLevel}) {}
+
 # --- SOUNDTRACK ALBUM & JUKEBOX (9 tracks: 4 free + 5 unlockable with coins) ---
 # Separate persistable class weak_map keeps existing alpine_player_profile 100% compatible
 # and satisfies Verse's limit of at most 3 non-class persistent weak_maps (code 3502).
@@ -324,9 +375,9 @@ GetTrackPackShortLabel<public>(LangIdx:int, PackIdx:int)<computes>:string =
 GetTrackPackDesc<public>(LangIdx:int, PackIdx:int)<computes>:string =
     if (PackIdx = 1):
         if (LangIdx = 1):
-            "New layouts across all 8 modes · long leaps, S-bridges & fresh 2.5D obstacles"
+            "New layouts across all 9 modes · long leaps, S-bridges & fresh 2.5D obstacles"
         else:
-            "Nuevos trazados en los 8 modos · saltos largos, puentes en S y retos 2.5D"
+            "Nuevos trazados en los 9 modos · saltos largos, puentes en S y retos 2.5D"
     else if (PackIdx = 2):
         if (LangIdx = 1):
             "Technical high-speed routes · linked chicanes, whoops & steep glacier drops"
@@ -353,14 +404,41 @@ level_leaderboard_entry<public> := struct:
     MedalTier<public>:int = 0
     FaultCount<public>:int = 0
 
+# Result of one finished stage of the running cup (this session only, never saved).
+cup_stage_result<public> := struct:
+    Level<public>:int = 1
+    TimeSec<public>:float = 0.0
+    MedalTier<public>:int = 0
+    StuntScore<public>:int = 0
+    FaultCount<public>:int = 0
+    Coins<public>:int = 0
+
+# Medal times get shorter with each cup (3 / 6 / 10 %) and a little more with each level (0.5 %, up to level 9).
+# Freestyle (CupIdx = TrackPackCount) uses the times of the first cup.
+GetMedalTimeFactor<public>(CupIdx:int, StageLevel:int)<computes>:float =
+    CupFactor := if (CupIdx = 1) { 0.97 } else if (CupIdx = 2) { 0.94 } else if (CupIdx = 3) { 0.90 } else { 1.0 }
+    LevelSteps := if (StageLevel <= 1) { 0 } else if (StageLevel >= 9) { 8 } else { StageLevel - 1 }
+    CupFactor - 0.005 * LevelSteps
+
 # Evaluates stage medal tier (1=Bronze, 2=Silver, 3=Gold, 4=Platinum) from time + faults.
 EvaluateStageMedal<public>(
     FinishTimeSec:float,
     ParTimeSec:float,
-    FaultCount:int
+    FaultCount:int,
+    IsTrials:logic
 )<computes>:int =
     SafePar := if (ParTimeSec < 30.0) { 60.0 } else { ParTimeSec }
-    if (FaultCount = 0 and FinishTimeSec <= SafePar * 0.92):
+    # Trials is about riding clean: faults decide, and the time only separates Platinum from Gold.
+    if (IsTrials?):
+        if (FaultCount = 0 and FinishTimeSec <= SafePar):
+            4
+        else if (FaultCount = 0):
+            3
+        else if (FaultCount <= 2):
+            2
+        else:
+            1
+    else if (FaultCount = 0 and FinishTimeSec <= SafePar * 0.92):
         4
     else if (FaultCount <= 1 and FinishTimeSec <= SafePar * 1.12):
         3
@@ -492,19 +570,33 @@ ProfileAddCoins<public>(Base:alpine_player_profile, DeltaCoins:int)<transacts>:a
         Base.LevelRecords
     )
 
-# Updates (or appends) the player's persistent per-level Best Time, Best Stunt Score & Best Medal.
+# Records are kept apart by cup and mode without changing the saved data: alpine_level_record.Level holds
+# (cup + 1) * 100000 + mode * 1000 + level, where mode 0 = Arcade Mix and 1..9 = catalog index + 1.
+# Values below MinRecordKey come from versions before 0.3.0 (all modes mixed): they are ignored and dropped.
+MinRecordKey<public>:int = 100000
+
+# Oldest records are dropped beyond this number so the saved profile never grows without limit.
+MaxSavedRecords<public>:int = 250
+
+MakeRecordKeyBase<public>(CupIdx:int, IsLocked:logic, ArchIdx:int)<computes>:int =
+    ModeKey := if (IsLocked?) { ArchIdx + 1 } else { 0 }
+    (CupIdx + 1) * MinRecordKey + ModeKey * 1000
+
+# Updates (or appends) the player's persistent Best Time, Best Stunt Score & Best Medal of a stage.
 ProfileRecordStageCompletion<public>(
     Base:alpine_player_profile,
+    RecordKeyBase:int,
     StageLevel:int,
     FinishTimeSec:float,
     StuntScore:int,
     EarnedMedalTier:int,
     RewardCoins:int
 )<transacts>:alpine_player_profile =
+    RecordKey := RecordKeyBase + StageLevel
     var UpdatedRecords:[]alpine_level_record = array{}
     var Found:logic = false
-    for (Rec : Base.LevelRecords):
-        if (Rec.Level = StageLevel):
+    for (Rec : Base.LevelRecords, Rec.Level >= MinRecordKey):
+        if (Rec.Level = RecordKey):
             set Found = true
             NewBestTime := if (Rec.BestTimeSec <= 0.0 or FinishTimeSec < Rec.BestTimeSec):
                 FinishTimeSec
@@ -520,7 +612,7 @@ ProfileRecordStageCompletion<public>(
                 Rec.BestMedalTier
             set UpdatedRecords += array{
                 alpine_level_record{
-                    Level := StageLevel,
+                    Level := RecordKey,
                     BestTimeSec := NewBestTime,
                     BestStuntScore := NewBestStunt,
                     Completions := Rec.Completions + 1,
@@ -531,9 +623,11 @@ ProfileRecordStageCompletion<public>(
             set UpdatedRecords += array{Rec}
 
     if (Found = false):
+        if (UpdatedRecords.Length >= MaxSavedRecords, Trimmed := UpdatedRecords.Slice[1]):
+            set UpdatedRecords = Trimmed
         set UpdatedRecords += array{
             alpine_level_record{
-                Level := StageLevel,
+                Level := RecordKey,
                 BestTimeSec := FinishTimeSec,
                 BestStuntScore := StuntScore,
                 Completions := 1,
@@ -562,20 +656,21 @@ ProfileRecordStageCompletion<public>(
         UpdatedRecords
     )
 
-# Reads the player's stored personal record for a given level (if any).
-FindLevelRecord<public>(Profile:alpine_player_profile, StageLevel:int)<transacts>:?alpine_level_record =
+# Reads the player's stored personal record for a record key: MakeRecordKeyBase(...) + level (if any).
+FindLevelRecord<public>(Profile:alpine_player_profile, RecordKey:int)<transacts>:?alpine_level_record =
     var Result:?alpine_level_record = false
     for (Rec : Profile.LevelRecords):
-        if (Rec.Level = StageLevel):
+        if (Rec.Level = RecordKey):
             set Result = option{Rec}
     Result
 
-# Returns the highest level number for which the player has a stored record (0 if none).
-FindHighestRecordedLevel<public>(Profile:alpine_player_profile)<transacts>:int =
+# Returns the highest level with a stored record in that cup and mode (0 if none).
+FindHighestRecordedLevel<public>(Profile:alpine_player_profile, RecordKeyBase:int)<transacts>:int =
     var BestLv:int = 0
     for (Rec : Profile.LevelRecords):
-        if (Rec.Level > BestLv):
-            set BestLv = Rec.Level
+        Lv := Rec.Level - RecordKeyBase
+        if (Lv > BestLv and Lv < 1000):
+            set BestLv = Lv
     BestLv
 
 # Upgrade cost curve (Lv 0 -> 1, 1 -> 2, 2 -> 3). Returns 0 when already maxed (>= 3).
@@ -680,6 +775,14 @@ ComputeTurboMultiplier<public>(
         if (Raw > 1.48) { 1.48 } else { Raw }
     else:
         ClampFloat(Raw, 1.30, 1.65)
+
+# Top speed (km/h) the Turbo can push the bike to: 85 / 90 / 95 / 100 by Turbo level.
+# Multiplayer keeps the anti-snowball guardrail: 90 at most.
+ComputeTurboCapKmh<public>(Profile:alpine_player_profile, IsMultiplayer:logic)<computes>:int =
+    # The Engine upgrade adds 2 km/h per level (a ridden bike ignores any other speed bonus).
+    Raw := 85 + Profile.TurboLevel * 5 + Profile.SpeedLevel * 2
+    MaxKmh := if (IsMultiplayer?) { 90 } else { 106 }
+    if (Raw > MaxKmh) { MaxKmh } else { Raw }
 
 # Computes Turbo/Nitro burst duration (seconds).
 ComputeTurboDuration<public>(Profile:alpine_player_profile)<computes>:float =

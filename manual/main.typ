@@ -6,8 +6,8 @@
 
 #import "styles.typ": *
 
-#let juego-version = "v0.2.0"
-#let guia-version = "v0.6.1"
+#let juego-version = "v0.3.0"
+#let guia-version = "v0.7.0"
 #let es-es = lang-doc == "es"
 #let fecha-edicion = if es-es { "Diciembre 2026" } else { "December 2026" }
 #let autores = "David Bueno Vallejo & David Bueno Carmona"
@@ -28,23 +28,23 @@
 #if es-es {
   portada(
     "DBV Alpine Ridge MX",
-    "Motocross Alpino Procedural en UEFN 44.10: 8 Arquetipos (incl. Trials Alpino 2.5D con Looping 360°), 4 Copas y Galerías Ilustradas, Fallos y Medallas, Turbo Nitro, 6 Pilotos en Vivo y Banda Sonora Original",
+    "Motocross Alpino Procedural en UEFN 44.10: 9 Modos (incl. Bosque Alpino y Trials 2.5D con Looping 360°), 4 Copas de 9 Etapas, Fallos y Medallas, Turbo Nitro, 6 Pilotos y Banda Sonora Original",
     juego-version,
     guia-version,
     fecha-edicion,
     autores,
     tarjetas: (
-      tarjeta("8 Arquetipos & Trials Alpino 2.5D", color: azul)[
-        Nivel `MotocrossAlpino` con aldea alpina, túnel `Ice House Hut B`, `SKI JUMPING ALPINO`, `GRAND PRIX ALPINO` (26 bloques modulares) y **`TRIALS ALPINO 2.5D`** (cámara lateral 78°, troncos de pino, looping 360° y viga I de acero).
+      tarjeta("9 Modos, con Bosque Alpino", color: azul)[
+        Aldea alpina y túnel de hielo, `BOSQUE ALPINO` con unos 3900 pinos, `SKI JUMPING ALPINO` con torre de 85 m, `GRAND PRIX ALPINO` y `TRIALS ALPINO 2.5D` con 12 trazados y obstáculos móviles.
       ],
-      tarjeta("Copas, Galerías Ilustradas & Medallas", color: naranja)[
-        4 Copas desbloqueables + *Freestyle Shuffle*, 13 pósteres ilustrados 16:9 en portada, `FALLOS` y Medallas (`Bronce`, `Plata`, `Oro`, `Platino`), menú *Alpine Dark Glass* (`[B]` / `[↓]`) y bilingüe ES/EN completo.
+      tarjeta("Copas, Resumen Final & Medallas", color: naranja)[
+        4 Copas de 9 etapas, cada una más difícil, + *Circuito Libre*. Resumen con tiempos, medallas y puntos al terminar, y récords por copa y modo. Todo en español e inglés.
       ],
       tarjeta("Mejoras, Trucos & 6 Pilotos en Vivo", color: morado)[
-        Economía persistente `weak_map` (4 ejes de mejora, `Dirt Bike` + `Sport Bike`), Turbo Nitro calibrado (`[Q]` / `[B·○]`), 5 acrobacias encadenadas, 6 pilotos con cambio real (`6× disguise_device`) y guardrails Multijugador.
+        4 mejoras, `Dirt Bike` y `Sport Bike`, Turbo Nitro progresivo (`[Q]` / `[B·○]`), 5 acrobacias que dependen del tiempo en el aire, 6 pilotos con cambio real de personaje y equilibrio Multijugador.
       ],
-      tarjeta("Banda Sonora, Audio/VFX y Récords", color: teal)[
-        Álbum original de 8 pistas + *Elec Altitude* con selector en portada, 14 dispositivos Audio/VFX (`Gameplay/Phase4`), controles nativos bloqueados, minimapa, Créditos con versión (`v0.2.0`) y Doble Clasificación por nivel.
+      tarjeta("Banda Sonora, Volumen y HUD", color: teal)[
+        Álbum original de 8 pistas + *Elec Altitude*, volumen de música y efectos (`OFF` / `MIN` / `MED` / `MAX`), tres modos de HUD, minimapa y Doble Clasificación.
       ],
     ),
     hero: "architecture_hybrid.svg",
@@ -52,23 +52,23 @@
 } else {
   portada(
     "DBV Alpine Ridge MX",
-    "Procedural Point-to-Point Alpine Motocross in UEFN 44.10: 8 Stage Archetypes (incl. AlpineTrials 2.5D with 360° Loop), 4 Cups & Illustrated Galleries, Faults & Medals, Live 6-Rider Swaps & Original Soundtrack",
+    "Procedural Point-to-Point Alpine Motocross in UEFN 44.10: 9 Modes (incl. Alpine Forest and Trials 2.5D with a 360° Loop), 4 Cups of 9 Stages, Faults & Medals, Turbo Nitro, 6 Riders & Original Soundtrack",
     juego-version,
     guia-version,
     fecha-edicion,
     autores,
     tarjetas: (
-      tarjeta("8 Archetypes & AlpineTrials 2.5D", color: azul)[
-        High-mountain level `MotocrossAlpino` featuring the Alpine Village + `Ice House Hut B` tunnel, `SKI JUMPING ALPINO`, `GRAND PRIX ALPINO` (26 pooled blocks), and **`TRIALS ALPINO 2.5D`** (78° side camera, pine balance logs, 360° loop & steel I-beam).
+      tarjeta("9 Modes, with Alpine Forest", color: azul)[
+        Alpine village and ice tunnel, `ALPINE FOREST` with about 3900 pines, `ALPINE SKI JUMPING` with an 85 m tower, `ALPINE GRAND PRIX` and `ALPINE TRIALS 2.5D` with 12 layouts and moving obstacles.
       ],
-      tarjeta("Cups, Illustrated Galleries & Medals", color: naranja)[
-        4 unlockable Cups + *Freestyle Shuffle*, 13 illustrated 16:9 posters on the title screen, global `FALLOS` & Medals (`Bronze`–`Platinum`), *Alpine Dark Glass* in-race menu (`[B]` / `[↓]`), and full ES/EN localization.
+      tarjeta("Cups, Final Summary & Medals", color: naranja)[
+        4 Cups of 9 stages, each one harder, + *Freestyle*. A summary with times, medals and points at the end, and records by cup and mode. Everything in Spanish and English.
       ],
       tarjeta("Upgrades, Tricks & 6 Live Riders", color: morado)[
-        Persistent `weak_map` economy (4 upgrade axes, `Dirt Bike` + `Sport Bike`), tuned Turbo Nitro (`[Q]` / `[B·○]`), 5 chained aerial tricks, 6 specialized riders with live character swaps (`6× disguise_device`), and Multiplayer guardrails.
+        4 upgrades, `Dirt Bike` and `Sport Bike`, progressive Turbo Nitro (`[Q]` / `[B·○]`), 5 tricks that depend on air time, 6 riders with a real character swap, and Multiplayer balance.
       ],
-      tarjeta("Soundtrack, Audio/VFX & Records", color: teal)[
-        Original 8-track album + *Elec Altitude* with title-screen music gallery, 14 Audio/VFX devices (`Gameplay/Phase4`), blocked native D-Pad distractions, minimap, versioned Credits (`v0.2.0`), and Dual per-level Leaderboards.
+      tarjeta("Soundtrack, Volume & HUD", color: teal)[
+        Original 8-track album + *Elec Altitude*, music and effects volume (`OFF` / `MIN` / `MED` / `MAX`), three HUD modes, minimap and Dual Leaderboards.
       ],
     ),
     hero: "architecture_hybrid.svg",

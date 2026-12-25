@@ -52,10 +52,10 @@ title_screen_delegate<public> := interface:
     HandleTitleSelectMusic<public>(Player:player, TrackIdx:int):void
 
 # Current game version shown on the Title Screen (bottom-left) and in Credits.
-GameVersion<public>:string = "0.2.0"
+GameVersion<public>:string = "0.3.0"
 
-# Mode gallery (9 cards) and Cups gallery (4 Cups + Freestyle Shuffle = 5 cards).
-GalleryCardCount<public>:int = 9
+# Mode gallery (10 cards) and Cups gallery (4 Cups + Freestyle Shuffle = 5 cards).
+GalleryCardCount<public>:int = 10
 CupsCardCount<public>:int = 5
 
 GetGalleryCardName<public>(Lang:int, CardIdx:int)<computes>:string =
@@ -75,12 +75,14 @@ GetGalleryCardName<public>(Lang:int, CardIdx:int)<computes>:string =
         Tr(Lang, "PUERTO DE MONTAÑA", "MOUNTAIN PASS")
     else if (CardIdx = 7):
         Tr(Lang, "PUENTES DEL ABISMO", "SKY BRIDGES")
+    else if (CardIdx = 9):
+        Tr(Lang, "BOSQUE ALPINO", "ALPINE FOREST")
     else:
         Tr(Lang, "CAÑÓN DE WHOOPS", "WHOOPS CANYON")
 
 GetGalleryCardDesc<public>(Lang:int, CardIdx:int)<computes>:string =
     if (CardIdx = 0):
-        Tr(Lang, "Los 8 estilos encadenados en un campeonato.\nCada etapa superada sube la dificultad.", "All 8 styles back to back in one championship.\nEvery stage you clear raises the difficulty.")
+        Tr(Lang, "Los 9 estilos encadenados en un campeonato.\nCada etapa superada sube la dificultad.", "All 9 styles back to back in one championship.\nEvery stage you clear raises the difficulty.")
     else if (CardIdx = 1):
         Tr(Lang, "El clásico alpino equilibrado:\nsaltos, curvas y bosques nevados.", "The balanced alpine classic:\njumps, turns and snowy forests.")
     else if (CardIdx = 2):
@@ -95,6 +97,8 @@ GetGalleryCardDesc<public>(Lang:int, CardIdx:int)<computes>:string =
         Tr(Lang, "Horquillas peraltadas y subida técnica\npor una carretera de montaña.", "Banked hairpins and a technical climb\nup a mountain road.")
     else if (CardIdx = 7):
         Tr(Lang, "Puentes estrechos de madera sobre el vacío.\nUn error y al checkpoint.", "Narrow wooden bridges over the void.\nOne mistake and it's back to the checkpoint.")
+    else if (CardIdx = 9):
+        Tr(Lang, "Baja al fondo del valle y cruza el bosque\npor un camino a ras de suelo.", "Go down to the valley floor and cross the forest\non a ground-level path.")
     else:
         Tr(Lang, "Olas rítmicas y saltos encadenados\npara los amantes del ritmo.", "Rhythm whoops and chained jumps\nfor lovers of flow.")
 
@@ -128,6 +132,8 @@ GetGalleryCardColor<public>(CardIdx:int)<computes>:color =
         MakeColorFromSRGB(0.56, 0.46, 0.88)
     else if (CardIdx = 7):
         MakeColorFromSRGB(0.76, 0.52, 0.26)
+    else if (CardIdx = 9):
+        MakeColorFromSRGB(0.12, 0.56, 0.30)
     else:
         MakeColorFromSRGB(0.96, 0.66, 0.26)
 
@@ -170,7 +176,7 @@ GetMusicCardColor<public>(TrackIdx:int)<computes>:color =
 #   3 = Switch view (Param: 0=Title, 1=Help, 2=Modes, 3=Cups, 4=Music, 5=Credits) · 4 = Exit
 #   5 = Mode gallery step (Param -1 / +1) · 6 = Play selected mode card
 #   7 = Cups gallery step (Param -1 / +1) · 8 = Select/Unlock Cup (Param: 0=stay, 1=play)
-#   9 = Freestyle Shuffle & Play · 10 = Toggle Music · 11 = Toggle SFX
+#   9 = Freestyle Shuffle & Play · 10 = Next music volume · 11 = Next SFX volume
 #   12 = Music gallery step (Param -1 / +1) · 13 = Select / Unlock & Play music track
 title_button_binder := class:
     Screen:player_title_screen
@@ -191,8 +197,11 @@ player_title_screen<public> := class:
     var ActiveMainWidget<private>:?widget = false
     var ActiveSideWidget<private>:?widget = false
     var ActiveHintWidget<private>:?widget = false
-    var ActiveCreditsWidget<private>:?widget = false
     var PendingFocusWidget<private>:?widget = false
+    # Button (action, param) that gets the focus back after the next rebuild; -1 = the panel's main button.
+    var FocusKind<private>:int = -1
+    var FocusParam<private>:int = 0
+    var RestoredFocusWidget<private>:?widget = false
     var FadeVeil<private>:?color_block = false
     var AccentBar<private>:?color_block = false
     var CachedProfile<private>:alpine_player_profile = alpine_player_profile{}
@@ -207,6 +216,8 @@ player_title_screen<public> := class:
     var MusicIdx<public>:int = 0
     var MusicOn<public>:logic = true
     var SfxOn<public>:logic = true
+    var MusicLevel<public>:int = 2
+    var SfxLevel<public>:int = 2
 
     Open<public>(
         Profile:alpine_player_profile,
@@ -228,6 +239,7 @@ player_title_screen<public> := class:
         set CurrentView = if (ViewIdx = 1) { 1 } else if (ViewIdx = 2) { 2 } else if (ViewIdx = 3) { 3 } else if (ViewIdx = 4) { 4 } else if (ViewIdx = 5) { 5 } else { 0 }
         if (PlayerUI := GetPlayerUI[OwnerPlayer]):
             set PendingFocusWidget = false
+            set RestoredFocusWidget = false
             NewMain := if (CurrentView = 1):
                 BuildHelpPanel()
             else if (CurrentView = 2):
@@ -245,12 +257,6 @@ player_title_screen<public> := class:
                 Tr(CachedLang, "En carrera pulsa [B] (PC) o [↓] (Mando) para modos, copas, garaje y reinicio", "During a race press [B] (PC) or [↓] (Gamepad) for modes, cups, garage and restart"),
                 13.0,
                 MakeColorFromSRGB(0.66, 0.82, 0.96)
-            )
-            NewCreditsCorner := MakeNavButton(
-                Tr(CachedLang, "CRÉDITOS", "CREDITS"),
-                if (CurrentView = 5) { true } else { false },
-                3,
-                5
             )
             MainSlot := canvas_slot{
                 Anchors := anchors{Minimum := vector2{X := 0.06, Y := 0.5}, Maximum := vector2{X := 0.06, Y := 0.5}},
@@ -273,32 +279,21 @@ player_title_screen<public> := class:
                 ZOrder := 3,
                 Widget := NewHint
             }
-            CreditsSlot := canvas_slot{
-                Anchors := anchors{Minimum := vector2{X := 0.94, Y := 0.975}, Maximum := vector2{X := 0.94, Y := 0.975}},
-                Alignment := vector2{X := 1.0, Y := 1.0},
-                SizeToContent := true,
-                ZOrder := 4,
-                Widget := NewCreditsCorner
-            }
 
             if (RootCanvas := ActiveCanvas?):
                 # Keep root canvas alive while switching language/views/cards so cursor & focus stay stable.
                 RootCanvas.AddWidget(MainSlot)
                 RootCanvas.AddWidget(SideSlot)
                 RootCanvas.AddWidget(HintSlot)
-                RootCanvas.AddWidget(CreditsSlot)
                 if (OldMain := ActiveMainWidget?):
                     RootCanvas.RemoveWidget(OldMain)
                 if (OldSide := ActiveSideWidget?):
                     RootCanvas.RemoveWidget(OldSide)
                 if (OldHint := ActiveHintWidget?):
                     RootCanvas.RemoveWidget(OldHint)
-                if (OldCred := ActiveCreditsWidget?):
-                    RootCanvas.RemoveWidget(OldCred)
                 set ActiveMainWidget = option{NewMain}
                 set ActiveSideWidget = option{NewSide}
                 set ActiveHintWidget = option{NewHint}
-                set ActiveCreditsWidget = option{NewCreditsCorner}
                 set IsOpen = true
             else:
                 Veil := color_block{DefaultColor := MakeColorFromSRGB(0.0, 0.0, 0.0), DefaultOpacity := 1.0}
@@ -322,7 +317,6 @@ player_title_screen<public> := class:
                         MainSlot,
                         SideSlot,
                         HintSlot,
-                        CreditsSlot,
                         # Subtle version tag in the bottom-left corner.
                         canvas_slot{
                             Anchors := anchors{Minimum := vector2{X := 0.025, Y := 0.97}, Maximum := vector2{X := 0.025, Y := 0.97}},
@@ -344,12 +338,15 @@ player_title_screen<public> := class:
                 set ActiveMainWidget = option{NewMain}
                 set ActiveSideWidget = option{NewSide}
                 set ActiveHintWidget = option{NewHint}
-                set ActiveCreditsWidget = option{NewCreditsCorner}
                 set IsOpen = true
                 spawn { PlayIntroAsync() }
 
-            if (FocusW := PendingFocusWidget?):
+            # The rebuilt copy of the button just used keeps the focus; otherwise the panel's main button.
+            if (SameBtn := RestoredFocusWidget?):
+                PlayerUI.SetFocus(SameBtn)
+            else if (FocusW := PendingFocusWidget?):
                 PlayerUI.SetFocus(FocusW)
+            set FocusKind = -1
 
     Close<public>():void =
         if (OldCanvas := ActiveCanvas?):
@@ -359,13 +356,27 @@ player_title_screen<public> := class:
         set ActiveMainWidget = false
         set ActiveSideWidget = false
         set ActiveHintWidget = false
-        set ActiveCreditsWidget = false
         set PendingFocusWidget = false
+        set RestoredFocusWidget = false
         set FadeVeil = false
         set AccentBar = false
         set IsOpen = false
 
+    # Decides which button keeps the focus after this action: going back returns to the button that opened
+    # the panel, opening a panel goes to its main button, and everything else stays on the pressed button.
+    # The menu button (1) is remembered until the title screen opens again.
+    RememberFocus<private>(ActionKind:int, Param:int):void =
+        if (ActionKind = 3):
+            set FocusKind = if (Param = 0) { 3 } else { -1 }
+            set FocusParam = CurrentView
+        else if (ActionKind = 0 or ActionKind = 4 or ActionKind = 6 or ActionKind = 9 or (ActionKind = 8 and Param = 1)):
+            set FocusKind = -1
+        else:
+            set FocusKind = ActionKind
+            set FocusParam = Param
+
     HandleAction<public>(ActionKind:int, Param:int):void =
+        RememberFocus(ActionKind, Param)
         if (ActionKind = 0):
             Delegate.HandleTitlePlayArcade(OwnerPlayer)
         else if (ActionKind = 1):
@@ -445,6 +456,8 @@ player_title_screen<public> := class:
             texture_block{DefaultImage := Textures.T_Mode_MountainPass, DefaultDesiredSize := Size}
         else if (CardIdx = 7):
             texture_block{DefaultImage := Textures.T_Mode_SkyBridges, DefaultDesiredSize := Size}
+        else if (CardIdx = 9):
+            texture_block{DefaultImage := Textures.T_Mode_AlpineForest,DefaultDesiredSize := Size}
         else:
             texture_block{DefaultImage := Textures.T_Mode_WhoopsCanyon, DefaultDesiredSize := Size}
 
@@ -485,7 +498,7 @@ player_title_screen<public> := class:
 
     MakeButton<private>(Label:string, IsLoud:logic, ActionKind:int, Param:int):widget =
         Binder := title_button_binder{Screen := Self, ActionKind := ActionKind, Param := Param}
-        if (IsLoud?):
+        NewBtn:widget = if (IsLoud?):
             Btn := button_loud{DefaultText := FrontMsg(Label)}
             Btn.OnClick().Subscribe(Binder.OnButtonClicked)
             Btn
@@ -493,6 +506,17 @@ player_title_screen<public> := class:
             Btn := button_quiet{DefaultText := FrontMsg(Label)}
             Btn.OnClick().Subscribe(Binder.OnButtonClicked)
             Btn
+        if (FocusKind = ActionKind, FocusParam = Param):
+            set RestoredFocusWidget = option{NewBtn}
+        NewBtn
+
+    # "<" and ">" of a gallery, placed in the same row as its action buttons: left / right on the gamepad
+    # reaches every button and the arrows never move when the labels change.
+    MakeStepSlots<private>(StepKind:int):[]stack_box_slot =
+        array{
+            stack_box_slot{Widget := MakeButton("<", false, StepKind, -1), Padding := margin{Right := 8.0}},
+            stack_box_slot{Widget := MakeButton(">", false, StepKind, 1), Padding := margin{Right := 20.0}}
+        }
 
     # Uniform quiet button + crisp 3 px gold active underline (zero vertical swelling or overlap!).
     MakeNavButton<private>(Label:string, IsActive:logic, ActionKind:int, Param:int):widget =
@@ -600,17 +624,9 @@ player_title_screen<public> := class:
             }
         }
 
-    # English: simplified Union flag (blue field, white and red cross).
+    # English: Union flag (1:2). It is a texture because color blocks cannot draw its diagonals.
     MakeFlagEn<private>():widget =
-        overlay{
-            Slots := array{
-                overlay_slot{Widget := MakeBlock(MakeColorFromSRGB(0.0, 0.14, 0.49), 38.0, 24.0)},
-                overlay_slot{Widget := MakeBlock(MakeColorFromSRGB(1.0, 1.0, 1.0), 38.0, 7.0), HorizontalAlignment := horizontal_alignment.Center, VerticalAlignment := vertical_alignment.Center},
-                overlay_slot{Widget := MakeBlock(MakeColorFromSRGB(1.0, 1.0, 1.0), 9.0, 24.0), HorizontalAlignment := horizontal_alignment.Center, VerticalAlignment := vertical_alignment.Center},
-                overlay_slot{Widget := MakeBlock(MakeColorFromSRGB(0.78, 0.06, 0.13), 38.0, 3.5), HorizontalAlignment := horizontal_alignment.Center, VerticalAlignment := vertical_alignment.Center},
-                overlay_slot{Widget := MakeBlock(MakeColorFromSRGB(0.78, 0.06, 0.13), 4.5, 24.0), HorizontalAlignment := horizontal_alignment.Center, VerticalAlignment := vertical_alignment.Center}
-            }
-        }
+        texture_block{DefaultImage := Textures.T_Flag_UK, DefaultDesiredSize := vector2{X := 48.0, Y := 24.0}}
 
     # Uniform ES / EN selector: both buttons are button_quiet (identical size) with a crisp gold active underline.
     BuildLanguageRow<private>():widget =
@@ -659,8 +675,9 @@ player_title_screen<public> := class:
 
     BuildAudioRow<private>():widget =
         L := CachedLang
-        MusicLbl := if (MusicOn?) { Tr(L, "♪ MÚSICA: ON", "♪ MUSIC: ON") } else { Tr(L, "♪ MÚSICA: OFF", "♪ MUSIC: OFF") }
-        SfxLbl := if (SfxOn?) { "SFX: ON" } else { "SFX: OFF" }
+        MusicVol := GetVolumeName(MusicOn, MusicLevel)
+        MusicLbl := Tr(L, "♪ MÚSICA: {MusicVol}", "♪ MUSIC: {MusicVol}")
+        SfxLbl := "SFX: {GetVolumeName(SfxOn, SfxLevel)}"
         stack_box{
             Orientation := orientation.Horizontal,
             Slots := array{
@@ -689,7 +706,17 @@ player_title_screen<public> := class:
                 stack_box_slot{Widget := MakeNavButton(Tr(L, "RÉCORDS", "RECORDS"), false, 1, 2), HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 6.0}},
                 stack_box_slot{Widget := SideDivider, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Top := 2.0, Bottom := 8.0}},
                 stack_box_slot{Widget := MakeNavButton(Tr(L, "CÓMO SE JUEGA", "HOW TO PLAY"), if (CurrentView = 1) { true } else { false }, 3, 1), HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 6.0}},
-                stack_box_slot{Widget := MakeNavButton(ExitLabel, false, 4, 0), HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 8.0}},
+                stack_box_slot{
+                    Widget := stack_box{
+                        Orientation := orientation.Horizontal,
+                        Slots := array{
+                            stack_box_slot{Widget := MakeNavButton(Tr(L, "CRÉDITOS", "CREDITS"), if (CurrentView = 5) { true } else { false }, 3, 5), Distribution := option{1.0}, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Right := 6.0}},
+                            stack_box_slot{Widget := MakeNavButton(ExitLabel, false, 4, 0), Distribution := option{1.0}, HorizontalAlignment := horizontal_alignment.Fill}
+                        }
+                    },
+                    HorizontalAlignment := horizontal_alignment.Fill,
+                    Padding := margin{Bottom := 8.0}
+                },
                 stack_box_slot{Widget := BuildLanguageRow(), HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Bottom := 6.0}},
                 stack_box_slot{Widget := BuildAudioRow(), HorizontalAlignment := horizontal_alignment.Center}
             }
@@ -709,7 +736,7 @@ player_title_screen<public> := class:
                 stack_box_slot{Widget := MakeLeftText("ARCADE MIX", 34.0, MakeColorFromSRGB(1.0, 1.0, 1.0)), HorizontalAlignment := horizontal_alignment.Left, Padding := margin{Top := 2.0}},
                 stack_box_slot{
                     Widget := MakeLeftText(
-                        Tr(L, "8 mundos alpinos encadenados · etapas de ~90 s", "8 alpine worlds back to back · ~90 s stages"),
+                        Tr(L, "9 mundos alpinos encadenados · etapas de ~90 s", "9 alpine worlds back to back · ~90 s stages"),
                         15.0,
                         MakeColorFromSRGB(0.84, 0.94, 1.0)
                     ),
@@ -922,14 +949,7 @@ player_title_screen<public> := class:
             Slots := array{
                 stack_box_slot{Widget := HeaderRow, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 10.0}},
                 stack_box_slot{
-                    Widget := stack_box{
-                        Orientation := orientation.Horizontal,
-                        Slots := array{
-                            stack_box_slot{Widget := MakeButton("<", false, 5, -1), VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 12.0}},
-                            stack_box_slot{Widget := PosterFrame, VerticalAlignment := vertical_alignment.Center},
-                            stack_box_slot{Widget := MakeButton(">", false, 5, 1), VerticalAlignment := vertical_alignment.Center, Padding := margin{Left := 12.0}}
-                        }
-                    },
+                    Widget := PosterFrame,
                     HorizontalAlignment := horizontal_alignment.Left
                 },
                 stack_box_slot{Widget := stack_box{Orientation := orientation.Horizontal, Slots := Dots}, HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Top := 12.0, Bottom := 10.0}},
@@ -937,7 +957,7 @@ player_title_screen<public> := class:
                 stack_box_slot{
                     Widget := stack_box{
                         Orientation := orientation.Horizontal,
-                        Slots := array{
+                        Slots := MakeStepSlots(5) + array{
                             stack_box_slot{Widget := PlayModeBtn, Padding := margin{Right := 12.0}},
                             stack_box_slot{Widget := MakeButton(Tr(L, "VOLVER", "BACK"), false, 3, 0)}
                         }
@@ -971,15 +991,15 @@ player_title_screen<public> := class:
 
         CupDesc := if (IsFreestyle?):
             Tr(L,
-                "Genera un trazado completamente nuevo cada vez que juegas.\nNuevas curvas, rampas y retos en los 8 modos de juego, siempre gratis.",
-                "Generates a brand-new layout every time you play.\nFresh turns, ramps and obstacles across all 8 modes, always free.")
+                "Genera un trazado completamente nuevo cada vez que juegas.\nNuevas curvas, rampas y retos en los 9 modos de juego, siempre gratis.",
+                "Generates a brand-new layout every time you play.\nFresh turns, ramps and obstacles across all 9 modes, always free.")
         else:
             GetTrackPackDesc(L, Idx)
 
         CupSubTag := if (IsFreestyle?):
-            Tr(L, "TRAZADOS INFINITOS  ·  GRATIS  ·  TODOS LOS MODOS", "ENDLESS LAYOUTS  ·  FREE  ·  ALL 8 MODES")
+            Tr(L, "TRAZADOS INFINITOS  ·  GRATIS  ·  TODOS LOS MODOS", "ENDLESS LAYOUTS  ·  FREE  ·  ALL 9 MODES")
         else if (IsUnlocked?):
-            Tr(L, "TRANSFORMA LOS CIRCUITOS DE LOS 8 MODOS DE JUEGO", "TRANSFORMS TRACK LAYOUTS ACROSS ALL 8 GAME MODES")
+            Tr(L, "TRANSFORMA LOS CIRCUITOS DE LOS 9 MODOS DE JUEGO", "TRANSFORMS TRACK LAYOUTS ACROSS ALL 9 GAME MODES")
         else:
             GetTrackPackUnlockHint(L, Idx, CachedProfile.TotalStagesCleared)
 
@@ -1006,14 +1026,14 @@ player_title_screen<public> := class:
             )
         else if (IsUnlocked?):
             MakeBadgePill(
-                Tr(L, "✓  DESBLOQUEADA", "✓  UNLOCKED"),
+                Tr(L, "DESBLOQUEADA", "UNLOCKED"),
                 MakeColorFromSRGB(0.24, 0.88, 0.56),
                 MakeColorFromSRGB(0.04, 0.18, 0.11),
                 MakeColorFromSRGB(0.68, 1.0, 0.82)
             )
         else:
             MakeBadgePill(
-                Tr(L, "🔒  BLOQUEADA", "🔒  LOCKED"),
+                Tr(L, "BLOQUEADA", "LOCKED"),
                 MakeColorFromSRGB(0.96, 0.44, 0.24),
                 MakeColorFromSRGB(0.22, 0.06, 0.05),
                 MakeColorFromSRGB(1.0, 0.78, 0.66)
@@ -1064,7 +1084,7 @@ player_title_screen<public> := class:
                 Orientation := orientation.Vertical,
                 Slots := array{
                     stack_box_slot{
-                        Widget := MakeText(Tr(L, "🔒  COPA BLOQUEADA", "🔒  CUP LOCKED"), 20.0, MakeColorFromSRGB(1.0, 0.88, 0.36)),
+                        Widget := MakeText(Tr(L, "COPA BLOQUEADA", "CUP LOCKED"), 20.0, MakeColorFromSRGB(1.0, 0.88, 0.36)),
                         HorizontalAlignment := horizontal_alignment.Center
                     },
                     stack_box_slot{
@@ -1203,14 +1223,7 @@ player_title_screen<public> := class:
             Slots := array{
                 stack_box_slot{Widget := HeaderRow, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 10.0}},
                 stack_box_slot{
-                    Widget := stack_box{
-                        Orientation := orientation.Horizontal,
-                        Slots := array{
-                            stack_box_slot{Widget := MakeButton("<", false, 7, -1), VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 12.0}},
-                            stack_box_slot{Widget := PosterFrame, VerticalAlignment := vertical_alignment.Center},
-                            stack_box_slot{Widget := MakeButton(">", false, 7, 1), VerticalAlignment := vertical_alignment.Center, Padding := margin{Left := 12.0}}
-                        }
-                    },
+                    Widget := PosterFrame,
                     HorizontalAlignment := horizontal_alignment.Left
                 },
                 stack_box_slot{Widget := stack_box{Orientation := orientation.Horizontal, Slots := Dots}, HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Top := 12.0, Bottom := 10.0}},
@@ -1218,7 +1231,7 @@ player_title_screen<public> := class:
                 stack_box_slot{
                     Widget := stack_box{
                         Orientation := orientation.Horizontal,
-                        Slots := ActionSlots
+                        Slots := MakeStepSlots(7) + ActionSlots
                     },
                     HorizontalAlignment := horizontal_alignment.Left
                 }
@@ -1266,14 +1279,14 @@ player_title_screen<public> := class:
             )
         else if (IsUnlocked?):
             MakeBadgePill(
-                Tr(L, "✓  DESBLOQUEADA", "✓  UNLOCKED"),
+                Tr(L, "DESBLOQUEADA", "UNLOCKED"),
                 MakeColorFromSRGB(0.24, 0.88, 0.56),
                 MakeColorFromSRGB(0.04, 0.18, 0.11),
                 MakeColorFromSRGB(0.68, 1.0, 0.82)
             )
         else:
             MakeBadgePill(
-                Tr(L, "🔒  {TrackCost} MON", "🔒  {TrackCost} COINS"),
+                Tr(L, "{TrackCost} MON", "{TrackCost} COINS"),
                 MakeColorFromSRGB(0.96, 0.44, 0.24),
                 MakeColorFromSRGB(0.22, 0.06, 0.05),
                 MakeColorFromSRGB(1.0, 0.78, 0.66)
@@ -1292,7 +1305,7 @@ player_title_screen<public> := class:
                 Orientation := orientation.Vertical,
                 Slots := array{
                     stack_box_slot{
-                        Widget := MakeText(Tr(L, "🔒  BLOQUEADA", "🔒  LOCKED"), 18.0, MakeColorFromSRGB(1.0, 0.88, 0.36)),
+                        Widget := MakeText(Tr(L, "BLOQUEADA", "LOCKED"), 18.0, MakeColorFromSRGB(1.0, 0.88, 0.36)),
                         HorizontalAlignment := horizontal_alignment.Center
                     },
                     stack_box_slot{
@@ -1398,10 +1411,8 @@ player_title_screen<public> := class:
         ShowcaseRow := stack_box{
             Orientation := orientation.Horizontal,
             Slots := array{
-                stack_box_slot{Widget := MakeButton("<", false, 12, -1), VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 12.0}},
                 stack_box_slot{Widget := CoverFrame, VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 18.0}},
-                stack_box_slot{Widget := InfoCol, VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 12.0}},
-                stack_box_slot{Widget := MakeButton(">", false, 12, 1), VerticalAlignment := vertical_alignment.Center}
+                stack_box_slot{Widget := InfoCol, VerticalAlignment := vertical_alignment.Center}
             }
         }
 
@@ -1475,7 +1486,7 @@ player_title_screen<public> := class:
                 stack_box_slot{
                     Widget := stack_box{
                         Orientation := orientation.Horizontal,
-                        Slots := ActionSlots
+                        Slots := MakeStepSlots(12) + ActionSlots
                     },
                     HorizontalAlignment := horizontal_alignment.Left
                 }
@@ -1512,6 +1523,10 @@ player_title_screen<public> := class:
                 MakeHelpLine(
                     Tr(L, "BANDA SONORA", "SOUNDTRACK"),
                     Tr(L, "Álbum original de 8 pistas generado con Gemini.\nPista clásica ambiental «Elec Altitude» incluida de Fortnite Creative.", "Original 8-track album generated with Gemini.\nClassic ambient track «Elec Altitude» included from Fortnite Creative.")
+                ),
+                MakeHelpLine(
+                    "BETA TESTERS",
+                    "Eduardo López Pérez  ·  Iván Ayala Giráldez\nDavid Bueno Carmona  ·  Pablo Bueno Carmona"
                 ),
                 MakeHelpLine(
                     Tr(L, "AGRADECIMIENTOS", "SPECIAL THANKS"),

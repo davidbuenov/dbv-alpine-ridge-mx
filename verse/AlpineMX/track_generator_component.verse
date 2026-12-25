@@ -8,8 +8,12 @@
 using { /Verse.org }
 using { /Verse.org/Assets }
 using { /Verse.org/SceneGraph }
+using { /Verse.org/SceneGraph/KeyframedMovement }
 using { /Verse.org/Simulation }
 using { /Verse.org/SpatialMath }
+using { /Fortnite.com/Characters }
+using { /Fortnite.com/Playspaces }
+using { /Fortnite.com/Vehicles }
 using { /davidbuenov@fortnite.com/UEFNBootcampVerseProject/Meshes }
 using { /davidbuenov@fortnite.com/UEFNBootcampVerseProject/Meshes/GorilaKaiju/model/StaticMeshes }
 using { /davidbuenov@fortnite.com/UEFNBootcampVerseProject/AlpineMX/Materials }
@@ -56,6 +60,8 @@ track_generator_component<public> := class<final_super>(component):
     var<private> CurrentTrackData:generated_track_data = generated_track_data{}
     var<private> CheckpointStripMeshes:[int][]MyBox = map{}
     var<private> IsRebuilding:logic = false
+    # Grows on every ClearTrack so the seesaw loops of the previous track end by themselves.
+    var<private> TrackBuildId:int = 0
 
     # Exposes generated route, checkpoints, callouts, ski jumps, modular road plan, and finish position.
     GetTrackData<public>()<reads>:generated_track_data =
@@ -92,6 +98,7 @@ track_generator_component<public> := class<final_super>(component):
 
     # Destroys all currently spawned procedural track entities.
     ClearTrack<public>():void =
+        set TrackBuildId += 1
         for (Child : SpawnedEntities):
             Child.RemoveFromParent()
         set SpawnedEntities = array{}
@@ -99,14 +106,15 @@ track_generator_component<public> := class<final_super>(component):
 
     # Builds a fresh procedural spline track using Arcade Mix progression.
     RebuildTrack<public>(NewSeed:int, NewDifficulty:int)<suspends>:void =
-        RebuildTrackWithMode(NewSeed, NewDifficulty, false, track_archetype.AlpineRidge)
+        RebuildTrackWithMode(NewSeed, NewDifficulty, false, track_archetype.AlpineRidge, 0)
 
     # Builds a fresh procedural spline track either in Arcade Mix or locked to a specific archetype.
     RebuildTrackWithMode<public>(
         NewSeed:int,
         NewDifficulty:int,
         LockArchetype:logic,
-        ForcedArchetype:track_archetype
+        ForcedArchetype:track_archetype,
+        CupIdx:int
     )<suspends>:void =
         set IsRebuilding = true
         ClearTrack()
@@ -114,7 +122,7 @@ track_generator_component<public> := class<final_super>(component):
         set Seed = NewSeed
         set DifficultyLevel = SafeLevel
 
-        TrackData := GenerateAlpineTrackWithMode(NewSeed, SafeLevel, LockArchetype, ForcedArchetype)
+        TrackData := GenerateAlpineTrackWithMode(NewSeed, SafeLevel, LockArchetype, ForcedArchetype, CupIdx)
         set CurrentTrackData = TrackData
 
         if (TrackData.ControlPoints.Length < 4):
@@ -122,9 +130,11 @@ track_generator_component<public> := class<final_super>(component):
             return
 
         IsTrialsMode := if (TrackData.Archetype = track_archetype.AlpineTrials) { true } else { false }
-        LevelFactor := ClampFloat(IntToFloat(SafeLevel - 1) * 0.22, 0.0, 1.0)
-        GapStartT := LerpFloat(0.22, 0.14, LevelFactor)
-        GapEndT := LerpFloat(0.64, 0.78, LevelFactor)
+        # Forest jumps have long spans: there the gap opens at the crest of the ramp (further on the deck already goes
+        # down and throws the bike under the landing) and it is shorter.
+        IsForestMode := if (TrackData.Archetype = track_archetype.AlpineForest) { true } else { false }
+        GapStartT := if (IsForestMode?) { LerpFloat(0.06, 0.04, TrackData.LevelFactor) } else { LerpFloat(0.22, 0.14, TrackData.LevelFactor) }
+        GapEndT := if (IsForestMode?) { LerpFloat(0.42, 0.50, TrackData.LevelFactor) } else { LerpFloat(0.64, 0.78, TrackData.LevelFactor) }
         SafeStep := ClampFloat(SegmentStepCm, 120.0, 500.0)
         SafeRampStep := ClampFloat(RampStepCm, 90.0, 300.0)
         SafeOverlap := ClampFloat(SeamOverlapCm, 4.0, 40.0)
@@ -190,6 +200,10 @@ track_generator_component<public> := class<final_super>(component):
                     Sleep(0.0)
             if (LoopChunk.Length > 0):
                 CommitBatch(LoopChunk)
+
+        # Build moving Trials obstacles (seesaw, shuttle platform, spinning log).
+        for (MoverData : TrackData.TrialsMovers):
+            SpawnTrialsMover(MoverData)
 
         # Towering Championship Metal Truss Finish Gantry.
         var ArchBatch:[]entity = array{}
@@ -267,9 +281,10 @@ track_generator_component<public> := class<final_super>(component):
                     P1.Zone = track_zone_type.Ramp or
                     P1.Zone = track_zone_type.Landing or
                     P1.Zone = track_zone_type.JumpGap or
-                    P1.Zone = track_zone_type.Whoops
+                    P1.Zone = track_zone_type.Whoops or
+                    P1.Zone = track_zone_type.Spiral
                 ) { true } else { false }
-                ActiveStep := if (UseFineStep?) { SafeRampStep } else { SafeStep }
+                ActiveStep := if (UseFineStep?) { SafeRampStep } else if (P1.Zone = track_zone_type.Forest) { SafeStep * 1.2 } else { SafeStep }
                 RawSteps := if (F := Floor[SpanDist / ActiveStep]):
                     F
                 else:
@@ -307,7 +322,8 @@ track_generator_component<public> := class<final_super>(component):
                             BankRad,
                             WidthCm,
                             ActiveThickness,
-                            SafeOverlap
+                            # Tight turns open wedges on the outer edge: longer slabs close them.
+                            if (P1.Zone = track_zone_type.Spiral) { SafeOverlap + 34.0 } else { SafeOverlap }
                         )
                         SlabEnt := MakeBoxEntity(SlabXform, SlabMat, true)
                         set PendingBatch += array{SlabEnt}
@@ -326,12 +342,24 @@ track_generator_component<public> := class<final_super>(component):
                         else if (P1.Zone = track_zone_type.PrecisionBridge):
                             TrimEnts := BuildBridgeTrimEntities(PosA, PosB, BankRad, WidthCm, SafeOverlap)
                             set PendingBatch += TrimEnts
+                        else if (P1.Zone = track_zone_type.Spiral):
+                            WallEnts := BuildSideWallEntities(PosA, PosB, BankRad, WidthCm, 110.0, MI_Alpine_Ramp{}, false)
+                            set PendingBatch += WallEnts
+                        else if (P1.Zone = track_zone_type.IceTunnel):
+                            HasRoofSlat := if (R2 := Mod[SolidSlabCounter, 2], R2 = 0) { true } else { false }
+                            TunnelEnts := BuildSideWallEntities(PosA, PosB, BankRad, WidthCm, 560.0, MI_Alpine_SnowTrack{}, HasRoofSlat)
+                            set PendingBatch += TunnelEnts
+                        else if (P1.Zone = track_zone_type.Forest):
+                            BankEnts := BuildForestBankEntities(PosA, PosB, WidthCm)
+                            set PendingBatch += BankEnts
 
                         # Periodic granite support piers anchoring elevated slabs into the alpine valley.
                         set SolidSlabCounter += 1
                         ShouldPlacePier := if (
                             PosA.Forward >= 6800.0,
-                            M := Mod[SolidSlabCounter, SafePierInterval],
+                            P1.Zone <> track_zone_type.Spiral,
+                            P1.Zone <> track_zone_type.Forest,
+                            M :=Mod[SolidSlabCounter, SafePierInterval],
                             M = 0
                         ):
                             true
@@ -375,6 +403,252 @@ track_generator_component<public> := class<final_super>(component):
         NewEnt.AddComponents(array{BoxMesh})
         NewEnt
 
+    # Snow slope on both sides of the forest path, from its edge down to the valley floor (Up = 0),
+    # gentle enough to ride back up after leaving the path.
+    BuildForestBankEntities<private>(StartPos:vector3, EndPos:vector3, WidthCm:float):[]entity =
+        RunF := EndPos.Forward - StartPos.Forward
+        RunL := EndPos.Left - StartPos.Left
+        RunCm := Sqrt(RunF * RunF + RunL * RunL)
+        if (RunCm < 1.0):
+            return array{}
+        MidUp := 0.5 * (StartPos.Up + EndPos.Up)
+        SlopeRad := ArcTan(EndPos.Up - StartPos.Up, RunCm)
+        # Which side a positive bank raises, asked to the rotation itself.
+        ProbeRot := MakeDirectionRotation(vector3{Forward := 1.0, Left := 0.0, Up := 0.0}, 0.1)
+        BankSign := if (GetRotatedLeft(ProbeRot).Up > 0.0) { 1.0 } else { -1.0 }
+        SlopeRunCm := if (MidUp * 3.0 > 900.0) { MidUp * 3.0 } else { 900.0 }
+        var Out:[]entity = array{}
+        for (Side : array{1.0, -1.0}):
+            OutF := -RunL / RunCm * Side
+            OutL := RunF / RunCm * Side
+            InnerCm := WidthCm * 0.5 - 6.0
+            Inner := vector3{
+                Forward := 0.5 * (StartPos.Forward + EndPos.Forward) + OutF * InnerCm,
+                Left := 0.5 * (StartPos.Left + EndPos.Left) + OutL * InnerCm,
+                Up := MidUp - 4.0
+            }
+            Outer := vector3{
+                Forward := Inner.Forward + OutF * SlopeRunCm,
+                Left := Inner.Left + OutL * SlopeRunCm,
+                Up := -20.0
+            }
+            # Seen outwards, "left" is backwards on the left bank and forwards on the right one:
+            # bank the slab so its road edge follows the slope of the path.
+            BankXform := MakeChordSlabTransform(Inner, Outer, -Side * BankSign * SlopeRad, RunCm * 1.35, 40.0, 0.0)
+            set Out += array{MakeBoxEntity(BankXform, MI_Alpine_SnowValley{}, true)}
+        Out
+
+    # Solid walls on both road edges (spiral, ice tunnel) and, optionally, a roof slat without collision
+    # so the chase camera is not pushed down.
+    BuildSideWallEntities<private>(
+        StartPos:vector3,
+        EndPos:vector3,
+        BankRad:float,
+        WidthCm:float,
+        HeightCm:float,
+        WallMat:material,
+        HasRoof:logic
+    ):[]entity =
+        Chord := vector3{
+            Forward := EndPos.Forward - StartPos.Forward,
+            Left := EndPos.Left - StartPos.Left,
+            Up := EndPos.Up - StartPos.Up
+        }
+        LenScale := (VectorLength(Chord) + 50.0) / 100.0
+        MidTop := vector3{
+            Forward := 0.5 * (StartPos.Forward + EndPos.Forward),
+            Left := 0.5 * (StartPos.Left + EndPos.Left),
+            Up := 0.5 * (StartPos.Up + EndPos.Up)
+        }
+        Rot := MakeDirectionRotation(Chord, BankRad)
+        LocalLeft := GetRotatedLeft(Rot)
+        LocalUp := GetRotatedUp(Rot)
+        var Out:[]entity = array{}
+        for (Side : array{1.0, -1.0}):
+            Offset := Side * (WidthCm * 0.5 - 15.0)
+            Wall := MakeBoxEntity(
+                transform{
+                    Translation := vector3{
+                        Forward := MidTop.Forward + LocalLeft.Forward * Offset - LocalUp.Forward * 10.0,
+                        Left := MidTop.Left + LocalLeft.Left * Offset - LocalUp.Left * 10.0,
+                        Up := MidTop.Up + LocalLeft.Up * Offset - LocalUp.Up * 10.0
+                    },
+                    Rotation := Rot,
+                    Scale := vector3{Forward := LenScale, Left := 0.35, Up := HeightCm / 100.0}
+                },
+                WallMat,
+                true
+            )
+            set Out += array{Wall}
+        if (HasRoof?):
+            Roof := MakeBoxEntity(
+                transform{
+                    Translation := vector3{
+                        Forward := MidTop.Forward + LocalUp.Forward * (HeightCm - 12.0),
+                        Left := MidTop.Left + LocalUp.Left * (HeightCm - 12.0),
+                        Up := MidTop.Up + LocalUp.Up * (HeightCm - 12.0)
+                    },
+                    Rotation := Rot,
+                    Scale := vector3{Forward := LenScale, Left := (WidthCm + 40.0) / 100.0, Up := 0.35}
+                },
+                WallMat,
+                false
+            )
+            set Out += array{Roof}
+        Out
+
+    # Rotation around Left: positive angles raise the forward end (same sign as the 360° loop slabs).
+    MakePitchRotation<private>(AngleRad:float)<reads>:rotation =
+        MakeShortestRotationBetween(
+            vector3{Forward := 1.0, Left := 0.0, Up := 0.0},
+            vector3{Forward := Cos(AngleRad), Left := 0.0, Up := Sin(AngleRad)}
+        )
+
+    # One keyframe relative to the previous pose. Scale is additive, so zero keeps the size.
+    MakeMoverDelta<private>(MoveBy:vector3, PitchRad:float, Seconds:float, Ease:easing_function):keyframed_movement_delta =
+        keyframed_movement_delta{
+            Transform := transform{
+                Translation := MoveBy,
+                Rotation := MakePitchRotation(PitchRad),
+                Scale := vector3{Forward := 0.0, Left := 0.0, Up := 0.0}
+            },
+            Duration := Seconds,
+            Easing := Ease
+        }
+
+    # Spawns one moving Trials obstacle and starts its motion.
+    SpawnTrialsMover<private>(Data:trials_mover_data):void =
+        Still := vector3{Forward := 0.0, Left := 0.0, Up := 0.0}
+        case (Data.Kind):
+            trials_mover_kind.Seesaw =>
+                # MyBox pivots at its bottom center, which is exactly the seesaw axle.
+                TiltRad := 0.157
+                ThickCm := 30.0
+                Deck := MakeBoxEntity(
+                    transform{
+                        Translation := vector3{Forward := Data.TopCenter.Forward, Left := Data.TopCenter.Left, Up := Data.TopCenter.Up - ThickCm},
+                        Rotation := MakePitchRotation(TiltRad),
+                        Scale := vector3{Forward := Data.LengthCm / 100.0, Left := Data.WidthCm / 100.0, Up := ThickCm / 100.0}
+                    },
+                    M_Alpine_WoodPlanks{},
+                    true
+                )
+                Mover := keyframed_movement_component{Entity := Deck}
+                Deck.AddComponents(array{Mover})
+                AxleTop := vector3{Forward := Data.TopCenter.Forward, Left := Data.TopCenter.Left, Up := Data.TopCenter.Up - ThickCm - 4.0}
+                Pier := MakeBoxEntity(
+                    MakeSupportPierTransform(AxleTop, vector3{Forward := 1.0, Left := 0.0, Up := 0.0}, 70.0, ValleyFloorUp),
+                    MI_Alpine_Support{},
+                    false
+                )
+                CommitBatch(array{Deck, Pier})
+                spawn { RunSeesaw(Mover, Data, TiltRad, TrackBuildId) }
+
+            trials_mover_kind.Platform =>
+                ThickCm := 45.0
+                Deck := MakeBoxEntity(
+                    transform{
+                        Translation := vector3{Forward := Data.TopCenter.Forward, Left := Data.TopCenter.Left, Up := Data.TopCenter.Up - ThickCm},
+                        Rotation := MakePitchRotation(0.0),
+                        Scale := vector3{Forward := Data.LengthCm / 100.0, Left := Data.WidthCm / 100.0, Up := ThickCm / 100.0}
+                    },
+                    MI_Alpine_Ramp{},
+                    true
+                )
+                # No travel: a fixed deck.
+                if (VectorLength(Data.MoveBy) < 1.0):
+                    CommitBatch(array{Deck})
+                    return
+                Mover := keyframed_movement_component{Entity := Deck}
+                Deck.AddComponents(array{Mover})
+                CommitBatch(array{Deck})
+                # Pingpong plays each end pause twice (there and back), so every keyframe holds half of it.
+                HalfPause := Data.PauseSeconds * 0.5
+                Mover.SetKeyframes(
+                    array{
+                        MakeMoverDelta(Still, 0.0, HalfPause, linear_easing_function{}),
+                        MakeMoverDelta(Data.MoveBy, 0.0, Data.MoveSeconds, ease_in_out_cubic_bezier_easing_function{}),
+                        MakeMoverDelta(Still, 0.0, HalfPause, linear_easing_function{})
+                    },
+                    pingpong_keyframed_movement_playback_mode{}
+                )
+                Mover.Play()
+
+            trials_mover_kind.Rock =>
+                # Two crossed granite blocks sunk in the road, with a snow cap.
+                SizeCm := Data.LengthCm
+                BaseUp := Data.TopCenter.Up - 45.0
+                RockAt := vector3{Forward := Data.TopCenter.Forward, Left := Data.TopCenter.Left, Up := BaseUp}
+                CoreScale := vector3{Forward := SizeCm * 0.72 / 100.0, Left := SizeCm * 0.72 / 100.0, Up := SizeCm * 0.85 / 100.0}
+                SideScale := vector3{Forward := SizeCm * 0.80 / 100.0, Left := SizeCm * 0.66 / 100.0, Up := SizeCm * 0.55 / 100.0}
+                Core := MakeBoxEntity(transform{Translation := RockAt, Rotation := MakeFlatYawRotation(0.35), Scale := CoreScale}, MI_Alpine_Support{}, true)
+                Shoulder := MakeBoxEntity(transform{Translation := RockAt, Rotation := MakeFlatYawRotation(1.15), Scale := SideScale}, MI_Alpine_Support{}, true)
+                CapAt := vector3{Forward := RockAt.Forward, Left := RockAt.Left, Up := BaseUp + SizeCm * 0.85 - 4.0}
+                CapScale := vector3{Forward := SizeCm * 0.76 / 100.0, Left := SizeCm * 0.76 / 100.0, Up := 0.18}
+                Cap := MakeBoxEntity(transform{Translation := CapAt, Rotation := MakeFlatYawRotation(0.35), Scale := CapScale}, MI_Alpine_SnowTrack{}, false)
+                CommitBatch(array{Core, Shoulder, Cap})
+
+            trials_mover_kind.RollerLog =>
+                # Six crossed boxes make a 12-sided log around a parent entity placed on its axis.
+                Axis := entity{}
+                Axis.SetLocalTransform(transform{Translation := Data.TopCenter})
+                var Slices:[]entity = array{}
+                for (Idx := 0..5):
+                    SliceRot := MakePitchRotation(IntToFloat(Idx) * 0.523599)
+                    SliceUp := GetRotatedUp(SliceRot)
+                    HalfCm := Data.LengthCm * 0.5
+                    SliceMat:material = if (M := Mod[Idx, 2], M = 0) { M_Alpine_WoodPlanks{} } else { MI_Alpine_Timber{} }
+                    LogBox := MakeBoxEntity(
+                        transform{
+                            Translation := vector3{Forward := Data.OffAxisCm - SliceUp.Forward * HalfCm, Left := 0.0, Up := -SliceUp.Up * HalfCm},
+                            Rotation := SliceRot,
+                            Scale := vector3{Forward := Data.LengthCm * 0.268 / 100.0, Left := Data.WidthCm / 100.0, Up := Data.LengthCm / 100.0}
+                        },
+                        SliceMat,
+                        true
+                    )
+                    set Slices += array{LogBox}
+                Mover := keyframed_movement_component{Entity := Axis}
+                Axis.AddComponents(array{Mover})
+                Axis.AddEntities(Slices)
+                CommitBatch(array{Axis})
+                # Three 120° turns close a full circle, so the loop has no visible jump.
+                ThirdTurn := MakeMoverDelta(Still, -2.094395 * Data.SpinSign, Data.MoveSeconds / 3.0, linear_easing_function{})
+                Mover.SetKeyframes(array{ThirdTurn, ThirdTurn, ThirdTurn}, loop_keyframed_movement_playback_mode{})
+                Mover.Play()
+
+    # Tips the seesaw when a bike passes its axle and brings it back once nobody is on the far half.
+    RunSeesaw<private>(Mover:keyframed_movement_component, Data:trials_mover_data, TiltRad:float, BuildId:int)<suspends>:void =
+        # Longer seesaws tip slower, so the far end never slams down.
+        TipSeconds := ClampFloat(Data.LengthCm * 0.00062, 0.7, 1.6)
+        Still := vector3{Forward := 0.0, Left := 0.0, Up := 0.0}
+        var IsTipped:logic = false
+        var FreeTime:float = 0.0
+        loop:
+            Sleep(0.1)
+            if (BuildId <> TrackBuildId):
+                break
+            var IsFarHalfBusy:logic = false
+            if (Playspace := Entity.GetPlayspaceForEntity[]):
+                for (Rider : Playspace.GetPlayers(), Bike := Rider.GetFortCharacter[].GetVehicle[]):
+                    BikePos := Bike.GetGlobalTransform().Translation
+                    AheadCm := BikePos.Forward - Data.TopCenter.Forward
+                    if (AheadCm > 40.0, AheadCm < Data.LengthCm * 0.5 + 250.0, Abs(BikePos.Up - Data.TopCenter.Up) < 500.0):
+                        set IsFarHalfBusy = true
+            set FreeTime = if (IsFarHalfBusy?) { 0.0 } else { FreeTime + 0.1 }
+            ShouldTip := if (IsFarHalfBusy?, IsTipped = false) { true } else { false }
+            ShouldReturn := if (IsTipped?, FreeTime >= 1.0) { true } else { false }
+            if (ShouldTip? or ShouldReturn?):
+                TurnRad := if (ShouldTip?) { -2.0 * TiltRad } else { 2.0 * TiltRad }
+                Mover.SetKeyframes(
+                    array{MakeMoverDelta(Still, TurnRad, TipSeconds, ease_in_out_cubic_bezier_easing_function{})},
+                    oneshot_keyframed_movement_playback_mode{}
+                )
+                Mover.Play()
+                set IsTipped = ShouldTip
+                # Let the move finish before measuring again (the next one starts from the current pose).
+                Sleep(TipSeconds + 0.1)
+
     # Selects the primary stage surface PBR material instance.
     SelectPrimarySurfaceMaterial<private>(SurfaceType:track_surface_type):material =
         case (SurfaceType):
@@ -396,6 +670,7 @@ track_generator_component<public> := class<final_super>(component):
             track_zone_type.WoodDeck => M_Alpine_WoodPlanks{}
             track_zone_type.BalanceLog => M_Alpine_WoodPlanks{}
             track_zone_type.SteelBeam => MI_Arch_TrussMetal{}
+            track_zone_type.IceTunnel => MI_Alpine_SnowTrack{}
             track_zone_type.Finish => MI_Alpine_Finish{}
             track_zone_type.JumpGap =>
                 if (T < GapStartT):

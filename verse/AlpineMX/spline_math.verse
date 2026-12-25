@@ -19,6 +19,11 @@ track_zone_type<public> := enum:
     BalanceLog
     SteelBeam
     VerticalLoop
+    # Spiral: low side walls and no support piers (they would cross the turn below).
+    Spiral
+    IceTunnel
+    # Forest: dirt path at ground level with snow banks on both sides and no piers.
+    Forest
     Origin
     Finish
 
@@ -39,6 +44,7 @@ track_archetype<public> := enum:
     MountainPass
     SkyBridges
     WhoopsCanyon
+    AlpineForest
 
 # Official Fortnite Racetrack Gallery modular road block kinds for AlpineGrandPrix stages.
 modular_road_piece_kind<public> := enum:
@@ -103,6 +109,9 @@ ski_jump_zone_data<public> := struct<computes>:
     LandingStartUp<public>:float = 1500.0
     LandingEndUp<public>:float = 1300.0
     CenterLeftCm<public>:float = 0.0
+    # Minimum takeoff speed (cm/s) the chute gives from AssistStartF on; 0 = no help.
+    AssistSpeedCm<public>:float = 0.0
+    AssistStartF<public>:float = 0.0
     Label<public>:string = "SALTO SKI JUMP"
 
 # Vertical 360-degree stunt loop descriptor for AlpineTrials 2.5D stages.
@@ -114,6 +123,29 @@ trials_loop_data<public> := struct<computes>:
     ExitLeftCm<public>:float = 175.0
     BoostStartF<public>:float = 0.0
     BoostEndF<public>:float = 0.0
+
+# Obstacle families: moving ones (Trials 2.5D and giant seesaws) and fixed rocks. A Platform with no MoveBy stays still.
+trials_mover_kind<public> := enum:
+    Seesaw
+    Platform
+    RollerLog
+    Rock
+
+# Moving obstacle descriptor: TopCenter is the center of its riding surface in the start pose
+# (for RollerLog, the center of the rotation axis).
+trials_mover_data<public> := struct<computes>:
+    Kind<public>:trials_mover_kind = trials_mover_kind.Platform
+    TopCenter<public>:vector3 = vector3{}
+    LengthCm<public>:float = 800.0
+    WidthCm<public>:float = 420.0
+    # Platform: displacement between its two stops, seconds per trip and seconds waiting at each stop.
+    # Moving pieces push the bike when they hit it but do NOT carry it sideways (tested in session).
+    MoveBy<public>:vector3 = vector3{}
+    MoveSeconds<public>:float = 2.8
+    PauseSeconds<public>:float = 1.6
+    # RollerLog: spin sense (+1 top moves forward, -1 backward) and distance from its center to the axis.
+    SpinSign<public>:float = 1.0
+    OffAxisCm<public>:float = 0.0
 
 # Complete deterministic procedural stage descriptor for (Seed, DifficultyLevel, Mode).
 generated_track_data<public> := struct<computes>:
@@ -132,10 +164,13 @@ generated_track_data<public> := struct<computes>:
     Callouts<public>:[]track_callout_data = array{}
     SkiJumpZones<public>:[]ski_jump_zone_data = array{}
     VerticalLoops<public>:[]trials_loop_data = array{}
+    TrialsMovers<public>:[]trials_mover_data = array{}
     FinishPosition<public>:vector3 = vector3{}
     FinishYawRad<public>:float = 0.0
     TotalLengthCm<public>:float = 0.0
     StageParTimeSec<public>:float = 72.0
+    # 0.0 (easiest) .. 1.0 (hardest), from the level and the cup.
+    LevelFactor<public>:float = 0.0
     MinForwardCm<public>:float = 800.0
     MaxForwardCm<public>:float = 96000.0
     MaxAbsLeftCm<public>:float = 5800.0
@@ -316,7 +351,7 @@ MakeSupportPierTransform<public>(
     PierWidthCm:float,
     ValleyFloorUp:float
 )<reads>:transform =
-    HeightCm := ClampFloat(TopAnchor.Up - ValleyFloorUp, 100.0, 5200.0)
+    HeightCm := ClampFloat(TopAnchor.Up - ValleyFloorUp, 100.0, 9500.0)
     BasePos := vector3{
         Forward := TopAnchor.Forward,
         Left := TopAnchor.Left,
@@ -334,7 +369,10 @@ MakeSupportPierTransform<public>(
         }
     }
 
-# Maps an archetype enum cleanly to its 0..7 catalog index.
+# Number of game modes in the catalog (also the length of the Arcade Mix cycle).
+ArchetypeCount<public>:int = 9
+
+# Maps an archetype enum cleanly to its 0..8 catalog index.
 GetArchetypeIndex<public>(Arch:track_archetype)<computes>:int =
     case (Arch):
         track_archetype.AlpineRidge => 0
@@ -345,8 +383,9 @@ GetArchetypeIndex<public>(Arch:track_archetype)<computes>:int =
         track_archetype.MountainPass => 5
         track_archetype.SkyBridges => 6
         track_archetype.WhoopsCanyon => 7
+        track_archetype.AlpineForest => 8
 
-# Maps a 0..7 catalog index cleanly back to its track_archetype enum.
+# Maps a 0..8 catalog index cleanly back to its track_archetype enum.
 GetArchetypeFromIndex<public>(Idx:int)<computes>:track_archetype =
     if (Idx = 1):
         track_archetype.SkiJumping
@@ -362,10 +401,12 @@ GetArchetypeFromIndex<public>(Idx:int)<computes>:track_archetype =
         track_archetype.SkyBridges
     else if (Idx = 7):
         track_archetype.WhoopsCanyon
+    else if (Idx = 8):
+        track_archetype.AlpineForest
     else:
         track_archetype.AlpineRidge
 
-# Short UI button label for the Mode Selector (indices 0..7).
+# Short UI button label for the Mode Selector (indices 0..8).
 GetArchetypeCatalogName<public>(Idx:int)<computes>:string =
     if (Idx = 1):
         "SKI JUMPING ALPINO"
@@ -381,6 +422,8 @@ GetArchetypeCatalogName<public>(Idx:int)<computes>:string =
         "PUENTES DEL ABISMO"
     else if (Idx = 7):
         "CAÑÓN DE WHOOPS"
+    else if (Idx = 8):
+        "BOSQUE ALPINO"
     else:
         "CRESTA ALPINA"
 
@@ -400,6 +443,8 @@ GetArchetypeCatalogTag<public>(Idx:int)<computes>:string =
         "Puentes estrechos de madera sobre el abismo"
     else if (Idx = 7):
         "Olas rítmicas (whoops) y encadenado de saltos"
+    else if (Idx = 8):
+        "Camino a ras de suelo entre los árboles del valle"
     else:
         "Clásico alpino equilibrado · saltos y curvas"
 
@@ -407,6 +452,7 @@ GetArchetypeCatalogTag<public>(Idx:int)<computes>:string =
 alpine_stage_builder := class:
     SafeLevel:int
     LevelFactor:float
+    WidthScale:float
     BaseWidth:float
     BridgeWidth:float
     LandingWidth:float
@@ -427,12 +473,17 @@ alpine_stage_builder := class:
     var Callouts:[]track_callout_data = array{}
     var SkiJumpZones:[]ski_jump_zone_data = array{}
     var VerticalLoops:[]trials_loop_data = array{}
+    var TrialsMovers:[]trials_mover_data = array{}
+    # Width of the decks around moving pieces (460 in Trials, wider in the 3D modes).
+    var MoverDeckWidth:float = 460.0
     var CurF:float = 700.0
     var CurL:float = 0.0
     var CurU:float = 1500.0
     var ApproxDist:float = 0.0
     var CheckpointIdx:int = 1
     var SkiJumpIdx:int = 1
+    # Highest checkpoint deck. Ski Jumping raises it for its tower.
+    var MaxCheckpointUp:float = 4100.0
     var MaxAbsLeftSeen:float = 1800.0
 
     RollRange(MinVal:float, MaxVal:float)<transacts>:float =
@@ -488,7 +539,7 @@ alpine_stage_builder := class:
     # and computes its exact outgoing horizontal tangent ForwardDir & YawRad.
     AddSafeCheckpoint()<transacts>:void =
         SafeCpWidth := if (BaseWidth + 140.0 > 920.0) { BaseWidth + 140.0 } else { 920.0 }
-        FlatU := ClampFloat(CurU, 1300.0, 4100.0)
+        FlatU := ClampFloat(CurU, 1300.0, MaxCheckpointUp)
         FlatL := ClampFloat(CurL, -5400.0, 5400.0)
 
         # Entry anchor stabilizing lateral & banking curvature into a flat runway
@@ -720,6 +771,163 @@ alpine_stage_builder := class:
             }
         }
         set ApproxDist += 4250.0
+
+    # --- Moving obstacle pieces ---------------------------------------------------------------
+
+    # Straight runway, then an open gap for moving pieces. Returns the Forward where the gap starts.
+    # VerticalLoop zones get no static slabs; the twin points keep both decks flat at the edges.
+    BeginMoverGap(RunwayCm:float)<transacts>:float =
+        GapStartF := CurF + RunwayCm
+        AppendPoint(vector3{Forward := GapStartF, Left := CurL, Up := CurU}, MoverDeckWidth, 0.0, track_zone_type.VerticalLoop)
+        AppendPoint(vector3{Forward := GapStartF + 60.0, Left := CurL, Up := CurU}, MoverDeckWidth, 0.0, track_zone_type.VerticalLoop)
+        GapStartF
+
+    EndMoverGap(GapEndF:float, DeckUp:float)<transacts>:void =
+        AppendPoint(vector3{Forward := GapEndF - 60.0, Left := CurL, Up := DeckUp}, MoverDeckWidth, 0.0, track_zone_type.VerticalLoop)
+        AppendPoint(vector3{Forward := GapEndF, Left := CurL, Up := DeckUp}, MoverDeckWidth, 0.0, track_zone_type.WoodDeck)
+        AppendPoint(vector3{Forward := GapEndF + 700.0, Left := CurL, Up := DeckUp}, MoverDeckWidth, 0.0, track_zone_type.WoodDeck)
+
+    # Seesaw starting at NearF whose low end is flush with EntryUp (before and after tipping).
+    PlaceSeesaw(NearF:float, EntryUp:float, LengthCm:float)<transacts>:void =
+        set TrialsMovers += array{
+            trials_mover_data{
+                Kind := trials_mover_kind.Seesaw,
+                TopCenter := vector3{Forward := NearF + LengthCm * 0.5, Left := CurL, Up := EntryUp - 4.6 + LengthCm * 0.0782},
+                LengthCm := LengthCm,
+                WidthCm := MoverDeckWidth - 40.0
+            }
+        }
+
+    PlacePlatform(NearF:float, TopUp:float, LengthCm:float, MoveBy:vector3, MoveSeconds:float, PauseSeconds:float)<transacts>:void =
+        set TrialsMovers += array{
+            trials_mover_data{
+                Kind := trials_mover_kind.Platform,
+                TopCenter := vector3{Forward := NearF + LengthCm * 0.5, Left := CurL, Up := TopUp},
+                LengthCm := LengthCm,
+                WidthCm := MoverDeckWidth - 40.0,
+                MoveBy := MoveBy,
+                MoveSeconds := MoveSeconds,
+                PauseSeconds := PauseSeconds
+            }
+        }
+
+    # Log lying across the deck, half sunk in it. Off-axis logs rise and sink as they spin.
+    PlaceRollerLog(AtF:float, DeckUp:float, BumpCm:float, SpinSign:float, OffAxisCm:float)<transacts>:void =
+        RadiusCm := 150.0
+        set TrialsMovers += array{
+            trials_mover_data{
+                Kind := trials_mover_kind.RollerLog,
+                TopCenter := vector3{Forward := AtF, Left := 0.0, Up := DeckUp + BumpCm - RadiusCm},
+                LengthCm := RadiusCm * 2.0,
+                WidthCm := 400.0,
+                MoveSeconds := 4.2,
+                SpinSign := SpinSign,
+                OffAxisCm := OffAxisCm
+            }
+        }
+
+    # --- Moving obstacle combinations ---------------------------------------------------------
+
+    # Lift up to a higher deck.
+    AddTrialsLiftSection()<transacts>:void =
+        AddCallout(track_callout_kind.TrialsObstacle, vector3{Forward := CurF + 500.0, Left := 0.0, Up := CurU}, "ASCENSOR", "Sube, frena encima y sal cuando llegue arriba")
+        BaseU := CurU
+        GapF := BeginMoverGap(1300.0)
+        PlacePlatform(GapF + 12.0, BaseU - 4.0, 800.0, vector3{Forward := 0.0, Left := 0.0, Up := 300.0}, 2.6, 2.0)
+        EndMoverGap(GapF + 824.0, BaseU + 290.0)
+
+    # Two seesaws in a row with a short hop between them.
+    AddTrialsDoubleSeesawSection()<transacts>:void =
+        AddCallout(track_callout_kind.TrialsObstacle, vector3{Forward := CurF + 500.0, Left := 0.0, Up := CurU}, "DOBLE BALANCÍN", "Baja el primero con impulso y salta al segundo")
+        BaseU := CurU
+        GapF := BeginMoverGap(1300.0)
+        PlaceSeesaw(GapF + 15.0, BaseU, 1100.0)
+        PlaceSeesaw(GapF + 1315.0, BaseU - 45.0, 1100.0)
+        EndMoverGap(GapF + 2430.0, BaseU - 55.0)
+
+    # Three long islands climbing like stairs, each one moving opposite to the next. The length and the
+    # height difference stop a single jump from skipping several islands.
+    AddTrialsWaveIslandsSection()<transacts>:void =
+        AddCallout(track_callout_kind.TrialsObstacle, vector3{Forward := CurF + 500.0, Left := 0.0, Up := CurU}, "ISLAS QUE SUBEN Y BAJAN", "Salta cuando la siguiente isla esté baja")
+        BaseU := CurU
+        GapF := BeginMoverGap(1300.0)
+        RiseBy := vector3{Forward := 0.0, Left := 0.0, Up := 130.0}
+        SinkBy := vector3{Forward := 0.0, Left := 0.0, Up := -130.0}
+        PlacePlatform(GapF + 200.0, BaseU - 100.0, 900.0, RiseBy, 1.8, 0.8)
+        PlacePlatform(GapF + 1380.0, BaseU + 150.0, 900.0, SinkBy, 1.8, 0.8)
+        PlacePlatform(GapF + 2560.0, BaseU + 140.0, 900.0, RiseBy, 1.8, 0.8)
+        EndMoverGap(GapF + 3660.0, BaseU + 255.0)
+
+    # Tower of three chained lifts (12 m up). Each lift meets the next one half way through its trip.
+    AddTrialsLiftTowerSection()<transacts>:void =
+        AddCallout(track_callout_kind.TrialsObstacle, vector3{Forward := CurF + 500.0, Left := 0.0, Up := CurU}, "TORRE DE ASCENSORES", "Cambia de ascensor cuando se junten")
+        BaseU := CurU
+        GapF := BeginMoverGap(1300.0)
+        PlacePlatform(GapF + 12.0, BaseU - 4.0, 800.0, vector3{Forward := 0.0, Left := 0.0, Up := 400.0}, 3.0, 1.8)
+        PlacePlatform(GapF + 836.0, BaseU + 790.0, 800.0, vector3{Forward := 0.0, Left := 0.0, Up := -400.0}, 3.0, 1.8)
+        PlacePlatform(GapF + 1660.0, BaseU + 784.0, 800.0, vector3{Forward := 0.0, Left := 0.0, Up := 400.0}, 3.0, 1.8)
+        EndMoverGap(GapF + 2472.0, BaseU + 1178.0)
+
+    # Three seesaws in a row, each one lower than the last.
+    AddTrialsSeesawCascadeSection()<transacts>:void =
+        AddCallout(track_callout_kind.TrialsObstacle, vector3{Forward := CurF + 500.0, Left := 0.0, Up := CurU}, "CASCADA DE BALANCINES", "Mantén el ritmo y no frenes entre balancines")
+        BaseU := CurU
+        GapF := BeginMoverGap(1300.0)
+        PlaceSeesaw(GapF + 15.0, BaseU, 1100.0)
+        PlaceSeesaw(GapF + 1335.0, BaseU - 60.0, 1100.0)
+        PlaceSeesaw(GapF + 2655.0, BaseU - 120.0, 1100.0)
+        EndMoverGap(GapF + 3770.0, BaseU - 135.0)
+
+    # Long steep drop (9 m) with a jump at the end. Only use it after a climb: decks must stay above 1480 cm.
+    AddTrialsGiantDescentSection()<transacts>:void =
+        AddCallout(track_callout_kind.BigJump, vector3{Forward := CurF + 500.0, Left := 0.0, Up := CurU}, "DESCENSO GIGANTE", "¡Déjate caer y salta al final!")
+        BaseU := CurU
+        AppendPoint(vector3{Forward := CurF + 900.0, Left := 0.0, Up := BaseU}, 460.0, 0.0, track_zone_type.Ramp)
+        AppendPoint(vector3{Forward := CurF + 2200.0, Left := 0.0, Up := BaseU - 820.0}, 460.0, 0.0, track_zone_type.Ramp)
+        AppendPoint(vector3{Forward := CurF + 900.0, Left := 0.0, Up := BaseU - 900.0}, 460.0, 0.0, track_zone_type.WoodDeck)
+        GapF := BeginMoverGap(500.0)
+        EndMoverGap(GapF + 900.0, BaseU - 1030.0)
+
+    # Seesaw that drops the rider onto a lift.
+    AddTrialsSeesawToLiftSection()<transacts>:void =
+        AddCallout(track_callout_kind.TrialsObstacle, vector3{Forward := CurF + 500.0, Left := 0.0, Up := CurU}, "BALANCÍN AL ASCENSOR", "Espera arriba y baja cuando el ascensor esté abajo")
+        BaseU := CurU
+        GapF := BeginMoverGap(1300.0)
+        PlaceSeesaw(GapF + 15.0, BaseU, 1200.0)
+        PlacePlatform(GapF + 1365.0, BaseU - 40.0, 800.0, vector3{Forward := 0.0, Left := 0.0, Up := 320.0}, 2.6, 2.0)
+        EndMoverGap(GapF + 2177.0, BaseU + 270.0)
+
+    # Three off-axis logs spinning in alternate directions.
+    AddTrialsCrazyLogsSection()<transacts>:void =
+        AddCallout(track_callout_kind.TrialsObstacle, vector3{Forward := CurF + 500.0, Left := 0.0, Up := CurU}, "TRONCOS LOCOS", "Pasa cada tronco cuando esté hundido")
+        BaseU := CurU
+        FirstF := CurF + 1300.0
+        AppendPoint(vector3{Forward := FirstF, Left := 0.0, Up := BaseU}, 460.0, 0.0, track_zone_type.WoodDeck)
+        AppendPoint(vector3{Forward := FirstF + 1300.0, Left := 0.0, Up := BaseU}, 460.0, 0.0, track_zone_type.WoodDeck)
+        AppendPoint(vector3{Forward := FirstF + 2100.0, Left := 0.0, Up := BaseU}, 460.0, 0.0, track_zone_type.WoodDeck)
+        PlaceRollerLog(FirstF, BaseU, 15.0, 1.0, 35.0)
+        PlaceRollerLog(FirstF + 650.0, BaseU, 15.0, -1.0, 35.0)
+        PlaceRollerLog(FirstF + 1300.0, BaseU, 15.0, 1.0, 35.0)
+
+    # Two platforms that meet in the middle of the gap and separate again.
+    AddTrialsMeetingPlatformsSection()<transacts>:void =
+        AddCallout(track_callout_kind.TrialsObstacle, vector3{Forward := CurF + 500.0, Left := 0.0, Up := CurU}, "PLATAFORMAS QUE SE CRUZAN", "Cruza cuando se junten en el centro")
+        BaseU := CurU
+        GapF := BeginMoverGap(1300.0)
+        PlacePlatform(GapF + 12.0, BaseU - 4.0, 650.0, vector3{Forward := 260.0, Left := 0.0, Up := 0.0}, 2.0, 1.2)
+        PlacePlatform(GapF + 1238.0, BaseU - 8.0, 650.0, vector3{Forward := -260.0, Left := 0.0, Up := 0.0}, 2.0, 1.2)
+        EndMoverGap(GapF + 1900.0, BaseU - 14.0)
+
+    # Everything together: seesaw, rising island, sinking island and an off-axis log on the exit deck.
+    AddTrialsMadnessSection()<transacts>:void =
+        AddCallout(track_callout_kind.TrialsObstacle, vector3{Forward := CurF + 500.0, Left := 0.0, Up := CurU}, "LA LOCURA", "Balancín, dos islas y un tronco: ¡sin parar!")
+        BaseU := CurU
+        GapF := BeginMoverGap(1300.0)
+        PlaceSeesaw(GapF + 15.0, BaseU, 1100.0)
+        PlacePlatform(GapF + 1275.0, BaseU - 60.0, 650.0, vector3{Forward := 0.0, Left := 0.0, Up := 220.0}, 2.2, 1.0)
+        PlacePlatform(GapF + 2165.0, BaseU + 120.0, 650.0, vector3{Forward := 0.0, Left := 0.0, Up := -160.0}, 2.2, 1.0)
+        EndMoverGap(GapF + 3015.0, BaseU + 70.0)
+        PlaceRollerLog(CurF, CurU, 15.0, -1.0, 35.0)
 
     # Narrow suspended industrial steel I-beam (NO guardrails!) launching into a dramatic chasm jump.
     AddTrialsSteelBeamAndGap(GapSpanCm:float)<transacts>:void =
@@ -1152,53 +1360,171 @@ alpine_stage_builder := class:
         AppendPoint(vector3{Forward := CurF + JumpGapSpan * GapMult, Left := CurL, Up := ClampFloat(CurU + LandDeltaU, 1300.0, 4050.0)}, LandingWidth, 0.0, track_zone_type.Landing)
         AppendPoint(vector3{Forward := CurF + 3000.0, Left := CurL, Up := ClampFloat(CurU + RunoutDeltaU, 1280.0, 3950.0)}, BaseWidth, 0.0, track_zone_type.Dirt)
 
-    # Wild steep narrow Ski Jumping chute -> mega olympic kicker -> huge sloped landing hill.
-    AddSkiJumpChute(DropCm:float, KickerRiseCm:float, IsFinalJump:logic, JumpLabel:string)<transacts>:void =
+    # The jumps of the Ski Jumping stages. The comment of each one gives the valley length and the height it loses.
+    # Warm-up jump: 151 m long, 27.9 m down.
+    AddWarmUpSkiJump()<transacts>:void =
+        AddSkiJumpChute(6000.0, 1150.0, 2800.0, 800.0, 0.42, 1000.0, 1500.0, 2600.0, false, "TRAMPOLÍN DEL GLACIAR")
+
+    # Olympic jump: 235-238 m long, 71.9 m down.
+    AddOlympicSkiJump()<transacts>:void =
+        AddSkiJumpChute(9200.0, 1950.0, 4500.0 + 300.0 * LevelFactor, 1950.0, 0.60, 4500.0, 2000.0, 2800.0, true, "GRAN TRAMPOLÍN OLÍMPICO")
+
+    # Six different Ski Jumping stages. Each one has four checkpoints and must finish before Forward 101000,
+    # where the Summit Horizon mountain and its pines start.
+    AddSkiStage(Variant:int)<transacts>:void =
+        set MaxCheckpointUp = 9000.0
+        RouteLabel := case (Variant):
+            1 => "ESLALON Y DOBLE ESPIRAL"
+            2 => "PUENTES EN EL CIELO"
+            3 => "VUELO LARGO"
+            4 => "DOBLE TRAMPOLÍN"
+            5 => "TORRE EN ESPIRAL"
+            _ => "LA GRAN SUBIDA"
+        AddCallout(track_callout_kind.SkiJump, vector3{Forward := 7000.0, Left := 0.0, Up := 1510.0}, RouteLabel, "Este es el recorrido de este nivel")
+
+        if (Variant = 1):
+            # Warm-up jump, rocks and two opposite spirals up to the tower.
+            AddSkiClimb(4100.0, 9600.0, TurnSign * -1300.0, TurnSign * 700.0)
+            AddSafeCheckpoint()
+            AddWarmUpSkiJump()
+            AddSafeCheckpoint()
+            AddRockSlalomSection(TurnSign)
+            AddSpiralWithRise(TurnSign, 3600.0)
+            AddSafeCheckpoint()
+            AddSpiralWithRise(-TurnSign, 8540.0 - CurU)
+            AddSafeCheckpoint()
+            AddOlympicSkiJump()
+        else if (Variant = 2):
+            # Two-level jump as warm-up, then a spiral and a broken bridge at 70 m high.
+            AddSkiClimb(2500.0, 4000.0, 0.0, 0.0)
+            AddTwoLevelJumpSection()
+            AddSafeCheckpoint()
+            AddSkiClimb(4300.0, 8000.0, TurnSign * 1200.0, TurnSign * -900.0)
+            AddSafeCheckpoint()
+            AddSpiralWithRise(-TurnSign, 3000.0)
+            AddBrokenBridgeSection()
+            AddSafeCheckpoint()
+            AddSkiClimb(8540.0, 5500.0, 0.0, 0.0)
+            AddSafeCheckpoint()
+            AddOlympicSkiJump()
+        else if (Variant = 3):
+            # Whoops at the start and the longest gap of all (60 m), with a faster chute.
+            AddWhoopsSection(4, 1040.0, 88.0 + 25.0 * LevelFactor)
+            AddSkiClimb(4100.0, 9600.0, TurnSign * 1500.0, TurnSign * 1100.0)
+            AddSafeCheckpoint()
+            AddWarmUpSkiJump()
+            AddSafeCheckpoint()
+            AddSpiralWithRise(TurnSign, 3200.0)
+            AddSkiClimb(6200.0, 6600.0, TurnSign * -700.0, TurnSign * -500.0)
+            AddSafeCheckpoint()
+            AddSpiralWithRise(-TurnSign, 8660.0 - CurU)
+            AddSafeCheckpoint()
+            AddSkiJumpChute(9200.0, 1950.0, 6000.0, 2250.0, 0.60, 4200.0, 2000.0, 3200.0, true, "GRAN TRAMPOLÍN OLÍMPICO")
+        else if (Variant = 4):
+            # No warm-up: a high broken bridge, a seesaw and two big jumps in a row from the same tower.
+            AddSkiClimb(4100.0, 9600.0, TurnSign * -700.0, TurnSign * -1500.0)
+            AddSafeCheckpoint()
+            AddSpiralWithRise(TurnSign, 3000.0)
+            AddBrokenBridgeSection()
+            AddSafeCheckpoint()
+            AddGiantSeesawSection()
+            AddSkiClimb(8580.0, 6500.0, TurnSign * 600.0, TurnSign * -600.0)
+            AddSafeCheckpoint()
+            AddSkiJumpChute(6000.0, 1150.0, 3200.0, 1000.0, 0.45, 1400.0, 1700.0, 2700.0, false, "TRAMPOLÍN DEL GLACIAR")
+            AddSafeCheckpoint()
+            AddSkiJumpChute(6000.0, 1150.0, 3800.0, 1250.0, 0.50, 2200.0, 2000.0, 2800.0, true, "GRAN TRAMPOLÍN OLÍMPICO")
+        else if (Variant = 5):
+            # Two spirals with an ice tunnel between them.
+            AddSkiClimb(4100.0, 9600.0, TurnSign * 900.0, TurnSign * 1300.0)
+            AddSafeCheckpoint()
+            AddWarmUpSkiJump()
+            AddSafeCheckpoint()
+            AddSpiralWithRise(TurnSign, 3100.0)
+            AddIceTunnelSection(-TurnSign)
+            AddSafeCheckpoint()
+            AddSpiralWithRise(-TurnSign, 3100.0)
+            AddSkiClimb(8540.0, 4000.0, 0.0, 0.0)
+            AddSafeCheckpoint()
+            AddOlympicSkiJump()
+        else:
+            # Warm-up jump and one long climb with wide bends.
+            AddSkiClimb(4100.0, 9600.0, TurnSign * 900.0, TurnSign * -900.0)
+            AddSafeCheckpoint()
+            AddWarmUpSkiJump()
+            AddSafeCheckpoint()
+            AddSkiClimb(4900.0, 13200.0, TurnSign * 1300.0, TurnSign * -1300.0)
+            AddSafeCheckpoint()
+            AddSkiClimb(8540.0, 13200.0, TurnSign * -1300.0, TurnSign * 1300.0)
+            AddSafeCheckpoint()
+            AddOlympicSkiJump()
+
+    # Climb to the top of a ski jump in three bends. It always ends centered, so the chute starts straight.
+    AddSkiClimb(TargetUp:float, LengthCm:float, SwayACm:float, SwayBCm:float)<transacts>:void =
+        StartF := CurF
+        StartU := CurU
+        Third := LengthCm / 3.0
+        SwayA := ClampFloat(SwayACm * RollRange(0.84, 1.16), -2600.0, 2600.0)
+        SwayB := ClampFloat(SwayBCm * RollRange(0.84, 1.16), -2600.0, 2600.0)
+        BankA := if (SwayA > 300.0) { -MaxBank * 0.5 } else if (SwayA < -300.0) { MaxBank * 0.5 } else { 0.0 }
+        BankB := if (SwayB > 300.0) { -MaxBank * 0.5 } else if (SwayB < -300.0) { MaxBank * 0.5 } else { 0.0 }
+        AppendPoint(vector3{Forward := StartF + Third, Left := SwayA, Up := LerpFloat(StartU, TargetUp, 0.31)}, BaseWidth + 60.0, BankA, track_zone_type.Dirt)
+        AppendPoint(vector3{Forward := StartF + Third * 2.0, Left := SwayB, Up := LerpFloat(StartU, TargetUp, 0.69)}, BaseWidth + 60.0, BankB, track_zone_type.Dirt)
+        AppendPoint(vector3{Forward := StartF + LengthCm, Left := 0.0, Up := TargetUp}, BaseWidth, 0.0, track_zone_type.Dirt)
+
+    # Winter-sports ski jump: steep chute, almost flat takeoff, a real gap and a steep landing hill that follows
+    # the flight curve and flattens at the end. HillDropCm is the height from the takeoff to the hill's first edge.
+    # Nothing here is clamped: the caller must leave the end of the hill above Up 1300 (the end is
+    # ChuteDropCm - 5% + HillDropCm + HillSlope * (HillLengthCm + 1140) below the start).
+    AddSkiJumpChute(
+        ChuteLengthCm:float,
+        ChuteDropCm:float,
+        GapCm:float,
+        HillDropCm:float,
+        HillSlope:float,
+        HillLengthCm:float,
+        HillWidthCm:float,
+        AssistSpeedCm:float,
+        IsFinalJump:logic,
+        JumpLabel:string
+    )<transacts>:void =
         ChuteL := CurL
-        StartU := ClampFloat(CurU, 2600.0, 4100.0)
-        ChuteWidth := ClampFloat(470.0 - 95.0 * LevelFactor, 360.0, 470.0)
-        LandingApronWidth := 1420.0
+        ChuteF := CurF
+        StartU := CurU
+        ChuteWidth := ClampFloat(520.0 - 95.0 * LevelFactor, 400.0, 520.0)
+        BottomU := StartU - ChuteDropCm
 
         CallPos := vector3{Forward := CurF + 800.0, Left := ChuteL, Up := StartU}
         AddCallout(track_callout_kind.SkiJump, CallPos, "DESCENSO SKI JUMPING", "Tubo estrecho a fondo · ¡salta, haz trucos y aterriza recto!")
 
-        AppendPoint(vector3{Forward := CurF + 2600.0, Left := ChuteL, Up := StartU - DropCm * 0.20}, ChuteWidth + 60.0, 0.0, track_zone_type.PrecisionBridge)
-        AppendPoint(vector3{Forward := CurF + 4200.0, Left := ChuteL, Up := StartU - DropCm * 0.56}, ChuteWidth, 0.0, track_zone_type.PrecisionBridge)
-        BottomU := ClampFloat(StartU - DropCm, 1800.0, 3200.0)
-        AppendPoint(vector3{Forward := CurF + 4200.0, Left := ChuteL, Up := BottomU}, ChuteWidth, 0.0, track_zone_type.Ramp)
+        AppendPoint(vector3{Forward := ChuteF + ChuteLengthCm * 0.15, Left := ChuteL, Up := StartU - ChuteDropCm * 0.03}, ChuteWidth + 60.0, 0.0, track_zone_type.PrecisionBridge)
+        AppendPoint(vector3{Forward := ChuteF + ChuteLengthCm * 0.45, Left := ChuteL, Up := StartU - ChuteDropCm * 0.46}, ChuteWidth, 0.0, track_zone_type.PrecisionBridge)
+        AppendPoint(vector3{Forward := ChuteF + ChuteLengthCm * 0.72, Left := ChuteL, Up := StartU - ChuteDropCm * 0.90}, ChuteWidth, 0.0, track_zone_type.Ramp)
+        AppendPoint(vector3{Forward := ChuteF + ChuteLengthCm * 0.84, Left := ChuteL, Up := BottomU}, ChuteWidth, 0.0, track_zone_type.Ramp)
 
-        KickerCallPos := vector3{Forward := CurF - 2000.0, Left := ChuteL, Up := BottomU}
+        KickerCallPos := vector3{Forward := ChuteF + ChuteLengthCm * 0.72, Left := ChuteL, Up := BottomU}
         AddCallout(track_callout_kind.SkiJump, KickerCallPos, "¡RAMPA DE DESPEGUE!", "¡Gas a fondo + acrobacias en el aire!")
 
-        TakeoffPos := vector3{
-            Forward := CurF + 2600.0,
-            Left := ChuteL,
-            Up := ClampFloat(BottomU + KickerRiseCm, 2000.0, 3650.0)
-        }
-        AppendPoint(TakeoffPos, ChuteWidth + 50.0, 0.0, track_zone_type.JumpGap)
+        LipRiseCm := ChuteDropCm * 0.05
+        TakeoffPos := vector3{Forward := ChuteF + ChuteLengthCm, Left := ChuteL, Up := BottomU + LipRiseCm}
+        LipSlope := LipRiseCm / (ChuteLengthCm * 0.16)
 
-        GapSpan := 1650.0 + 350.0 * LevelFactor
-        LandStartPos := vector3{
-            Forward := TakeoffPos.Forward + GapSpan,
-            Left := ChuteL,
-            Up := ClampFloat(TakeoffPos.Up - 480.0, 1450.0, 3100.0)
-        }
-        AppendPoint(LandStartPos, LandingApronWidth, 0.0, track_zone_type.Landing)
+        # The VerticalLoop zone draws no road. The two extra points in the air keep the lip and the hill straight:
+        # without them the curve would bend the takeoff down towards the hill.
+        LandStartPos := vector3{Forward := TakeoffPos.Forward + GapCm, Left := ChuteL, Up := TakeoffPos.Up - HillDropCm}
+        AppendPoint(TakeoffPos, ChuteWidth + 50.0, 0.0, track_zone_type.VerticalLoop)
+        AppendPoint(vector3{Forward := TakeoffPos.Forward + GapCm * 0.4, Left := ChuteL, Up := TakeoffPos.Up + GapCm * 0.4 * LipSlope}, HillWidthCm, 0.0, track_zone_type.VerticalLoop)
+        AppendPoint(vector3{Forward := LandStartPos.Forward - 600.0, Left := ChuteL, Up := LandStartPos.Up + 600.0 * HillSlope}, HillWidthCm, 0.0, track_zone_type.VerticalLoop)
 
-        LandMidPos := vector3{
-            Forward := LandStartPos.Forward + 5200.0,
-            Left := ChuteL,
-            Up := ClampFloat(LandStartPos.Up - 380.0, 1340.0, 2700.0)
-        }
-        AppendPoint(LandMidPos, LandingApronWidth + 120.0, 0.0, track_zone_type.Landing)
+        AppendPoint(LandStartPos, HillWidthCm, 0.0, track_zone_type.Landing)
+        AppendPoint(vector3{Forward := LandStartPos.Forward + HillLengthCm * 0.5, Left := ChuteL, Up := LandStartPos.Up - HillLengthCm * 0.5 * HillSlope}, HillWidthCm, 0.0, track_zone_type.Landing)
+        HillEndPos := vector3{Forward := LandStartPos.Forward + HillLengthCm, Left := ChuteL, Up := LandStartPos.Up - HillLengthCm * HillSlope}
+        AppendPoint(HillEndPos, HillWidthCm, 0.0, track_zone_type.Landing)
+        AppendPoint(vector3{Forward := HillEndPos.Forward + 1800.0, Left := ChuteL, Up := HillEndPos.Up - 900.0 * HillSlope}, HillWidthCm, 0.0, track_zone_type.Landing)
+        AppendPoint(vector3{Forward := HillEndPos.Forward + 3800.0, Left := ChuteL, Up := HillEndPos.Up - 1140.0 * HillSlope}, HillWidthCm, 0.0, track_zone_type.Landing)
 
-        LandEndPos := vector3{
-            Forward := LandMidPos.Forward + 5400.0,
-            Left := ChuteL,
-            Up := ClampFloat(LandMidPos.Up - 160.0, 1300.0, 2500.0)
-        }
+        LandEndPos := vector3{Forward := HillEndPos.Forward + 5300.0, Left := ChuteL, Up := HillEndPos.Up - 1140.0 * HillSlope}
         EndZone := if (IsFinalJump?) { track_zone_type.Finish } else { track_zone_type.Dirt }
-        AppendPoint(LandEndPos, LandingApronWidth, 0.0, EndZone)
+        AppendPoint(LandEndPos, 1420.0, 0.0, EndZone)
 
         set SkiJumpZones += array{
             ski_jump_zone_data{
@@ -1209,6 +1535,8 @@ alpine_stage_builder := class:
                 LandingStartUp := LandStartPos.Up,
                 LandingEndUp := LandEndPos.Up,
                 CenterLeftCm := ChuteL,
+                AssistSpeedCm := AssistSpeedCm,
+                AssistStartF := ChuteF + ChuteLengthCm * 0.35,
                 Label := JumpLabel
             }
         }
@@ -1230,6 +1558,241 @@ alpine_stage_builder := class:
         AppendPoint(vector3{Forward := CurF + 3600.0, Left := ClampFloat(CurL + Sway2, -5500.0, 5500.0), Up := ClampFloat(CurU + BridgeLift * 0.6, 1300.0, 4000.0)}, BridgeWidth * 0.94, 0.0, track_zone_type.PrecisionBridge)
         AppendPoint(vector3{Forward := CurF + 3400.0, Left := ClampFloat(CurL - Sway2 * 0.45, -5500.0, 5500.0), Up := CurU}, BridgeWidth, 0.0, track_zone_type.Dirt)
         AppendPoint(vector3{Forward := CurF + 2400.0, Left := CurL, Up := CurU}, BaseWidth, 0.0, track_zone_type.Dirt)
+
+    # --- 0.3.0 sections for the 3D modes ------------------------------------------------------
+
+    # Full 360-degree banked spiral, one road above the other (7 m per turn). It climbs, or goes down when
+    # already high, and turns towards the center of the valley.
+    AddSpiralSection()<transacts>:void =
+        TowardsCenter := if (CurL > 0.0) { -1.0 } else { 1.0 }
+        AddSpiralWithRise(TowardsCenter, if (CurU + 700.0 > 3700.0) { -700.0 } else { 700.0 })
+
+    # One turn is 138 m of road in only 68 m of valley, so a high rise is the shortest way up to a ski tower.
+    AddSpiralWithRise(DirSign:float, RiseCm:float)<transacts>:void =
+        SideLabel := if (DirSign > 0.0) { "IZQUIERDA" } else { "DERECHA" }
+        AddCallout(track_callout_kind.Hairpin, vector3{Forward := CurF + 1200.0, Left := CurL, Up := CurU}, "ESPIRAL PERALTADA", "Vuelta completa a {SideLabel} · suelta gas y sigue el peralte")
+        RadiusCm := 2200.0
+        SpiralWidth := ClampFloat(BaseWidth, 700.0, 860.0)
+        SpiralBank := -DirSign * 0.28
+        AppendPoint(vector3{Forward := CurF + 1500.0, Left := CurL, Up := CurU}, SpiralWidth, 0.0, track_zone_type.Dirt)
+        AppendPoint(vector3{Forward := CurF + 1150.0, Left := CurL, Up := CurU}, SpiralWidth, SpiralBank * 0.5, track_zone_type.Spiral)
+        BaseF := CurF
+        BaseL := CurL
+        BaseU := CurU
+        for (Idx := 1..11):
+            Frac := IntToFloat(Idx) / 12.0
+            Theta := Frac * 6.2831853
+            AppendPoint(
+                vector3{
+                    Forward := BaseF + RadiusCm * Sin(Theta),
+                    Left := BaseL + DirSign * RadiusCm * (1.0 - Cos(Theta)),
+                    Up := BaseU + RiseCm * Frac
+                },
+                SpiralWidth,
+                SpiralBank,
+                track_zone_type.Spiral
+            )
+        # Leaves over (or under) its own entrance; the piers start again once clear of the lower turn.
+        AppendPoint(vector3{Forward := BaseF, Left := BaseL, Up := BaseU + RiseCm}, SpiralWidth, SpiralBank * 0.5, track_zone_type.Spiral)
+        AppendPoint(vector3{Forward := BaseF + 1150.0, Left := BaseL, Up := BaseU + RiseCm}, SpiralWidth, 0.0, track_zone_type.Spiral)
+        AppendPoint(vector3{Forward := BaseF + 3000.0, Left := BaseL, Up := BaseU + RiseCm}, BaseWidth, 0.0, track_zone_type.Dirt)
+        AppendPoint(vector3{Forward := BaseF + 4200.0, Left := BaseL, Up := BaseU + RiseCm}, BaseWidth, 0.0, track_zone_type.Dirt)
+
+    # Jump with two landings: a narrow fast deck above and a wide road with waves below it.
+    AddTwoLevelJumpSection()<transacts>:void =
+        BaseU := ClampFloat(CurU, 1700.0, 3800.0)
+        AddCallout(track_callout_kind.BigJump, vector3{Forward := CurF + 1200.0, Left := CurL, Up := BaseU}, "SALTO DE DOS ALTURAS", "Con velocidad: arriba y rápido · Sin ella: abajo y seguro")
+        AppendPoint(vector3{Forward := CurF + 1900.0, Left := CurL, Up := BaseU}, BaseWidth, 0.0, track_zone_type.Ramp)
+        AppendPoint(vector3{Forward := CurF + 1500.0, Left := CurL, Up := BaseU + 300.0}, BaseWidth, 0.0, track_zone_type.JumpGap)
+        TakeoffF := CurF
+        set MoverDeckWidth = 540.0 - 100.0 * LevelFactor
+        PlacePlatform(TakeoffF + 1150.0, BaseU + 230.0, 4000.0, vector3{}, 0.0, 0.0)
+        set MoverDeckWidth = 460.0
+        LowU := BaseU - 250.0
+        AppendPoint(vector3{Forward := TakeoffF + 1500.0, Left := CurL, Up := LowU}, LandingWidth, 0.0, track_zone_type.Whoops)
+        for (Idx := 0..2):
+            AppendPoint(vector3{Forward := CurF + 500.0, Left := CurL, Up := LowU + 80.0}, LandingWidth, 0.0, track_zone_type.Whoops)
+            AppendPoint(vector3{Forward := CurF + 500.0, Left := CurL, Up := LowU - 30.0}, LandingWidth, 0.0, track_zone_type.Whoops)
+        AppendPoint(vector3{Forward := CurF + 700.0, Left := CurL, Up := LowU}, LandingWidth, 0.0, track_zone_type.Dirt)
+        AppendPoint(vector3{Forward := CurF + 3200.0, Left := CurL, Up := LowU - 80.0}, BaseWidth, 0.0, track_zone_type.Dirt)
+
+    # Curved tunnel with snow walls and an open-slat roof.
+    AddIceTunnelSection(DirSign:float)<transacts>:void =
+        AddCallout(track_callout_kind.Hairpin, vector3{Forward := CurF + 1000.0, Left := CurL, Up := CurU}, "TÚNEL DE HIELO", "Curvas entre paredes de nieve · no frenes de golpe")
+        TunnelWidth := ClampFloat(BaseWidth, 720.0, 900.0)
+        SwayCm := DirSign * (650.0 + 450.0 * LevelFactor) * RollRange(0.88, 1.12)
+        MidL := CurL
+        AppendPoint(vector3{Forward := CurF + 1500.0, Left := MidL, Up := CurU}, TunnelWidth, 0.0, track_zone_type.IceTunnel)
+        AppendPoint(vector3{Forward := CurF + 1900.0, Left := ClampFloat(MidL + SwayCm, -5500.0, 5500.0), Up := CurU}, TunnelWidth, -DirSign * 0.10, track_zone_type.IceTunnel)
+        AppendPoint(vector3{Forward := CurF + 1900.0, Left := ClampFloat(MidL - SwayCm, -5500.0, 5500.0), Up := CurU}, TunnelWidth, DirSign * 0.10, track_zone_type.IceTunnel)
+        AppendPoint(vector3{Forward := CurF + 1900.0, Left := ClampFloat(MidL + SwayCm * 0.5, -5500.0, 5500.0), Up := CurU}, TunnelWidth, 0.0, track_zone_type.IceTunnel)
+        AppendPoint(vector3{Forward := CurF + 1500.0, Left := MidL, Up := CurU}, TunnelWidth, 0.0, track_zone_type.Dirt)
+        AppendPoint(vector3{Forward := CurF + 1200.0, Left := MidL, Up := CurU}, BaseWidth, 0.0, track_zone_type.Dirt)
+
+    # Wood bridge with four missing pieces; every next piece is a little lower and every gap a little longer.
+    AddBrokenBridgeSection()<transacts>:void =
+        AddCallout(track_callout_kind.NarrowBridge, vector3{Forward := CurF + 1000.0, Left := CurL, Up := CurU}, "PUENTE ROTO", "¡Faltan tablones! Recto y sin soltar gas")
+        PlankWidth := ClampFloat(BridgeWidth + 120.0, 460.0, 620.0)
+        var DeckU:float = CurU
+        AppendPoint(vector3{Forward := CurF + 1200.0, Left := CurL, Up := DeckU}, PlankWidth, 0.0, track_zone_type.PrecisionBridge)
+        for (Idx := 0..3):
+            EdgeF := CurF + 1150.0
+            GapCm := 260.0 + 60.0 * LevelFactor + 35.0 * IntToFloat(Idx)
+            AppendPoint(vector3{Forward := EdgeF, Left := CurL, Up := DeckU}, PlankWidth, 0.0, track_zone_type.VerticalLoop)
+            AppendPoint(vector3{Forward := EdgeF + 60.0, Left := CurL, Up := DeckU}, PlankWidth, 0.0, track_zone_type.VerticalLoop)
+            set DeckU -= 45.0
+            AppendPoint(vector3{Forward := EdgeF + GapCm - 60.0, Left := CurL, Up := DeckU}, PlankWidth, 0.0, track_zone_type.VerticalLoop)
+            AppendPoint(vector3{Forward := EdgeF + GapCm, Left := CurL, Up := DeckU}, PlankWidth, 0.0, track_zone_type.PrecisionBridge)
+        AppendPoint(vector3{Forward := CurF + 1150.0, Left := CurL, Up := DeckU}, PlankWidth, 0.0, track_zone_type.Dirt)
+        AppendPoint(vector3{Forward := CurF + 1200.0, Left := CurL, Up := DeckU}, BaseWidth, 0.0, track_zone_type.Dirt)
+
+    # Wide straight road with rocks on alternate sides.
+    AddRockSlalomSection(FirstSide:float)<transacts>:void =
+        AddCallout(track_callout_kind.Hairpin, vector3{Forward := CurF + 1000.0, Left := CurL, Up := CurU}, "ZIGZAG ENTRE ROCAS", "Rocas a un lado y a otro · elige pronto el hueco")
+        RoadWidth := BaseWidth + 260.0
+        AppendPoint(vector3{Forward := CurF + 1500.0, Left := CurL, Up := CurU}, RoadWidth, 0.0, track_zone_type.Dirt)
+        FirstF := CurF + 900.0
+        SpacingCm := 1700.0 - 250.0 * LevelFactor
+        for (Idx := 0..5):
+            Side := if (M := Mod[Idx, 2], M = 0) { FirstSide } else { -FirstSide }
+            set TrialsMovers += array{
+                trials_mover_data{
+                    Kind := trials_mover_kind.Rock,
+                    TopCenter := vector3{Forward := FirstF + SpacingCm * IntToFloat(Idx), Left := CurL + Side * RoadWidth * 0.24, Up := CurU},
+                    LengthCm := RoadWidth * 0.32
+                }
+            }
+        AppendPoint(vector3{Forward := FirstF + SpacingCm * 2.5, Left := CurL, Up := CurU}, RoadWidth, 0.0, track_zone_type.Dirt)
+        AppendPoint(vector3{Forward := FirstF + SpacingCm * 5.0 + 900.0, Left := CurL, Up := CurU}, RoadWidth, 0.0, track_zone_type.Dirt)
+        AppendPoint(vector3{Forward := CurF + 1300.0, Left := CurL, Up := CurU}, BaseWidth, 0.0, track_zone_type.Dirt)
+
+    # 24 m seesaw: slow riders wait for it to tip, fast riders use it as a ramp.
+    AddGiantSeesawSection()<transacts>:void =
+        AddCallout(track_callout_kind.TrialsObstacle, vector3{Forward := CurF + 1000.0, Left := CurL, Up := CurU}, "BALANCÍN GIGANTE", "Despacio se inclina · a fondo sales volando")
+        BaseU := CurU
+        set MoverDeckWidth = 740.0
+        AppendPoint(vector3{Forward := CurF + 1100.0, Left := CurL, Up := BaseU}, MoverDeckWidth, 0.0, track_zone_type.WoodDeck)
+        GapF := BeginMoverGap(1100.0)
+        PlaceSeesaw(GapF + 20.0, BaseU, 2400.0)
+        EndMoverGap(GapF + 2440.0, BaseU - 10.0)
+        set MoverDeckWidth = 460.0
+        AppendPoint(vector3{Forward := CurF + 2200.0, Left := CurL, Up := CurU}, LandingWidth, 0.0, track_zone_type.Dirt)
+        AppendPoint(vector3{Forward := CurF + 1000.0, Left := CurL, Up := CurU}, BaseWidth, 0.0, track_zone_type.Dirt)
+
+    # Two 0.3.0 layouts (A / B) per 3D mode. No section comes twice in a row.
+    AddModernStage(Arch:track_archetype, IsLayoutB:logic)<transacts>:void =
+        WaveCm := 100.0 + 30.0 * LevelFactor
+        case (Arch):
+            track_archetype.GlacierDescent =>
+                if (IsLayoutB?):
+                    AddIceTunnelSection(TurnSign)
+                    AddWhoopsSection(5, 1030.0, WaveCm)
+                    AddSafeCheckpoint()
+                    AddBrokenBridgeSection()
+                    AddSafeCheckpoint()
+                    AddSpiralSection()
+                    AddSafeCheckpoint()
+                    AddIceTunnelSection(-TurnSign)
+                    AddJumpFeature(2)
+                    AddSafeCheckpoint()
+                else:
+                    AddSpiralSection()
+                    AddIceTunnelSection(TurnSign)
+                    AddSafeCheckpoint()
+                    AddJumpFeature(2)
+                    AddRockSlalomSection(TurnSign)
+                    AddSafeCheckpoint()
+                    AddIceTunnelSection(-TurnSign)
+                    AddSafeCheckpoint()
+                    AddTwoLevelJumpSection()
+                    AddSafeCheckpoint()
+            track_archetype.MountainPass =>
+                if (IsLayoutB?):
+                    AddRockSlalomSection(-TurnSign)
+                    AddLongSBridge(TurnSign)
+                    AddSafeCheckpoint()
+                    AddSpiralSection()
+                    AddSafeCheckpoint()
+                    AddGiantSeesawSection()
+                    AddSafeCheckpoint()
+                    AddBankedHairpin(TurnSign, 420.0)
+                    AddJumpFeature(1)
+                    AddSafeCheckpoint()
+                else:
+                    AddSpiralSection()
+                    AddBankedHairpin(-TurnSign, 420.0)
+                    AddSafeCheckpoint()
+                    AddRockSlalomSection(TurnSign)
+                    AddSafeCheckpoint()
+                    AddSpiralSection()
+                    AddSafeCheckpoint()
+                    AddTwoLevelJumpSection()
+                    AddSafeCheckpoint()
+            track_archetype.SkyBridges =>
+                if (IsLayoutB?):
+                    AddLongSBridge(-TurnSign)
+                    AddJumpFeature(1)
+                    AddSafeCheckpoint()
+                    AddBrokenBridgeSection()
+                    AddSafeCheckpoint()
+                    AddSpiralSection()
+                    AddSafeCheckpoint()
+                    AddGiantSeesawSection()
+                    AddSafeCheckpoint()
+                else:
+                    AddBrokenBridgeSection()
+                    AddLongSBridge(TurnSign)
+                    AddSafeCheckpoint()
+                    AddGiantSeesawSection()
+                    AddSafeCheckpoint()
+                    AddTwoLevelJumpSection()
+                    AddSafeCheckpoint()
+                    AddBrokenBridgeSection()
+                    AddSafeCheckpoint()
+            track_archetype.WhoopsCanyon =>
+                if (IsLayoutB?):
+                    AddRockSlalomSection(TurnSign)
+                    AddSafeCheckpoint()
+                    AddWhoopsSection(6, 1000.0, WaveCm)
+                    AddBrokenBridgeSection()
+                    AddSafeCheckpoint()
+                    AddTwoLevelJumpSection()
+                    AddSafeCheckpoint()
+                    AddSpiralSection()
+                    AddWhoopsSection(5, 980.0, WaveCm)
+                    AddSafeCheckpoint()
+                else:
+                    AddWhoopsSection(5, 980.0, WaveCm)
+                    AddTwoLevelJumpSection()
+                    AddSafeCheckpoint()
+                    AddGiantSeesawSection()
+                    AddSafeCheckpoint()
+                    AddWhoopsSection(6, 1000.0, WaveCm)
+                    AddRockSlalomSection(-TurnSign)
+                    AddSafeCheckpoint()
+                    AddJumpFeature(0)
+                    AddSafeCheckpoint()
+            _ =>
+                if (IsLayoutB?):
+                    AddTwoLevelJumpSection()
+                    AddSafeCheckpoint()
+                    AddGiantSeesawSection()
+                    AddBankedHairpin(TurnSign, 280.0)
+                    AddSafeCheckpoint()
+                    AddSpiralSection()
+                    AddSafeCheckpoint()
+                    AddRockSlalomSection(-TurnSign)
+                    AddSafeCheckpoint()
+                else:
+                    AddSpiralSection()
+                    AddSafeCheckpoint()
+                    AddRockSlalomSection(TurnSign)
+                    AddJumpFeature(0)
+                    AddSafeCheckpoint()
+                    AddTwoLevelJumpSection()
+                    AddSafeCheckpoint()
+                    AddBrokenBridgeSection()
+                    AddSafeCheckpoint()
 
     # Risk/Reward Bifurcation (DifficultyLevel >= 3).
     AddRiskRewardFork(SafeDirSign:float)<transacts>:void =
@@ -1332,6 +1895,179 @@ alpine_stage_builder := class:
         AppendPoint(vector3{Forward := FinishPos.Forward + 3800.0, Left := 0.0, Up := FinishPos.Up}, BaseWidth + 420.0, 0.0, track_zone_type.Finish)
         FinishPos
 
+    # Forest stage: leaves the village, goes down to the valley floor and crosses the forest at ground level.
+    # Seen from above the path is always the same, because the trees are placed by hand in the level along these
+    # points. The variant changes its height and its pieces: 0 = classic, 1 = walkway among the treetops,
+    # 2 = hills, 3 = jump after jump.
+    AddForestStage(Variant:int)<transacts>:vector3 =
+        KickCm := 60.0 * LevelFactor
+        AddCallout(track_callout_kind.StepDown, vector3{Forward := 9600.0, Left := 0.0, Up := 1400.0}, "BAJADA AL BOSQUE", "Sigue el camino · si te alejas vuelves al checkpoint")
+        AddCallout(track_callout_kind.NarrowBridge, vector3{Forward := 22400.0, Left := 1155.0, Up := 240.0}, "PUENTE DEL ARROYO", "Tablones de madera · no te salgas")
+        if (Variant = 1):
+            AddCallout(track_callout_kind.NarrowBridge, vector3{Forward := 33300.0, Left := -1594.0, Up := 380.0}, "PASARELA DE LAS COPAS", "Arriba, entre los árboles · no te caigas")
+            AddCallout(track_callout_kind.NarrowBridge, vector3{Forward := 52000.0, Left := 300.0, Up := 520.0}, "PASARELA DE LAS COPAS", "Arriba, entre los árboles · no te caigas")
+            AddCallout(track_callout_kind.BigJump, vector3{Forward := 60500.0, Left := 3566.0, Up := 700.0}, "SALTO DEL LEÑADOR", "Acelera en la rampa y aterriza en el camino")
+        else if (Variant = 2):
+            AddCallout(track_callout_kind.Whoops, vector3{Forward := 32000.0, Left := -2208.0, Up := 250.0}, "COLINAS DEL BOSQUE", "Sube y baja entre los pinos · cuidado con las rocas")
+            AddCallout(track_callout_kind.Whoops, vector3{Forward := 50000.0, Left := -505.0, Up := 300.0}, "COLINAS DEL BOSQUE", "Sube y baja entre los pinos · cuidado con las rocas")
+            AddCallout(track_callout_kind.Whoops, vector3{Forward := 73000.0, Left := -2667.0, Up := 300.0}, "COLINAS DEL BOSQUE", "Sube y baja entre los pinos · cuidado con las rocas")
+        else:
+            AddCallout(track_callout_kind.BigJump, vector3{Forward := 33300.0, Left := -1594.0, Up := 130.0}, "SALTO DEL LEÑADOR", "Acelera en la rampa y aterriza en el camino")
+            AddCallout(track_callout_kind.BigJump, vector3{Forward := 52000.0, Left := 300.0, Up := 130.0}, "SALTO DEL LEÑADOR", "Acelera en la rampa y aterriza en el camino")
+            AddCallout(track_callout_kind.BigJump, vector3{Forward := 75000.0, Left := -1772.0, Up := 130.0}, "SALTO DEL LEÑADOR", "Acelera en la rampa y aterriza en el camino")
+            if (Variant = 3):
+                AddCallout(track_callout_kind.BigJump, vector3{Forward := 42000.0, Left := 1163.0, Up := 130.0}, "SALTO TRAS SALTO", "Dos seguidos · aterriza recto y sigue a fondo")
+                AddCallout(track_callout_kind.BigJump, vector3{Forward := 56500.0, Left := 2739.0, Up := 130.0}, "SALTO DEL LEÑADOR", "Acelera en la rampa y aterriza en el camino")
+                AddCallout(track_callout_kind.BigJump, vector3{Forward := 86000.0, Left := 704.0, Up := 150.0}, "SALTO DEL LEÑADOR", "Acelera en la rampa y aterriza en el camino")
+            else:
+                AddCallout(track_callout_kind.Whoops, vector3{Forward := 42000.0, Left := 1163.0, Up := 110.0}, "BADENES DEL BOSQUE", "Dos lomas seguidas entre los árboles")
+                AddCallout(track_callout_kind.NarrowBridge, vector3{Forward := 62300.0, Left := 2913.0, Up := 280.0}, "PUENTE DEL MIRADOR", "Pasa por encima del bosque sin salirte")
+        AddCallout(track_callout_kind.Finish, vector3{Forward := 90800.0, Left := 0.0, Up := 110.0}, "SALIDA DEL BOSQUE", "¡Recta final hacia la meta dorada!")
+
+        # (Forward, Up, zone) that replace the ones of the classic route. The village stretches do not go above
+        # Up 230 in any variant, or the snow slopes would bury the cabins.
+        Changes:[]tuple(float, float, track_zone_type) = if (Variant = 1):
+            array{
+                (32000.0, 160.0, track_zone_type.Forest), (33300.0, 380.0, track_zone_type.Forest), (34500.0, 600.0, track_zone_type.WoodDeck),
+                (35900.0, 700.0, track_zone_type.WoodDeck), (37400.0, 700.0, track_zone_type.WoodDeck), (40000.0, 700.0, track_zone_type.WoodDeck),
+                (42000.0, 620.0, track_zone_type.WoodDeck), (42800.0, 560.0, track_zone_type.WoodDeck), (43600.0, 480.0, track_zone_type.WoodDeck),
+                (44400.0, 380.0, track_zone_type.Forest), (45200.0, 260.0, track_zone_type.Forest), (46600.0, 130.0, track_zone_type.Forest),
+                (50000.0, 220.0, track_zone_type.Forest), (52000.0, 520.0, track_zone_type.WoodDeck), (53300.0, 700.0, track_zone_type.WoodDeck),
+                (54900.0, 760.0, track_zone_type.WoodDeck), (56500.0, 760.0, track_zone_type.WoodDeck), (58500.0, 720.0, track_zone_type.WoodDeck),
+                (60500.0, 700.0, track_zone_type.Ramp), (62300.0, 860.0 + KickCm, track_zone_type.JumpGap), (64000.0, 640.0, track_zone_type.WoodDeck),
+                (75000.0, 230.0, track_zone_type.Forest), (76300.0, 110.0, track_zone_type.Forest), (77700.0, 230.0, track_zone_type.Forest)
+            }
+        else if (Variant = 2):
+            array{
+                (32000.0, 250.0, track_zone_type.Forest), (33300.0, 480.0, track_zone_type.Forest), (34500.0, 520.0, track_zone_type.Forest),
+                (35900.0, 300.0, track_zone_type.Forest), (37400.0, 120.0, track_zone_type.Forest), (40000.0, 420.0, track_zone_type.Forest),
+                (42000.0, 520.0, track_zone_type.Forest), (42800.0, 430.0, track_zone_type.Forest), (43600.0, 330.0, track_zone_type.Forest),
+                (44400.0, 240.0, track_zone_type.Forest), (45200.0, 170.0, track_zone_type.Forest), (50000.0, 300.0, track_zone_type.Forest),
+                (52000.0, 560.0, track_zone_type.Forest), (53300.0, 470.0, track_zone_type.Forest), (54900.0, 260.0, track_zone_type.Forest),
+                (58500.0, 400.0, track_zone_type.Forest), (60500.0, 600.0, track_zone_type.Forest), (62300.0, 480.0, track_zone_type.Forest),
+                (64000.0, 300.0, track_zone_type.Forest), (67000.0, 140.0, track_zone_type.Forest), (68600.0, 320.0, track_zone_type.Forest),
+                (69800.0, 170.0, track_zone_type.Forest), (73000.0, 300.0, track_zone_type.Forest), (75000.0, 480.0, track_zone_type.Forest),
+                (76300.0, 300.0, track_zone_type.Forest), (77700.0, 130.0, track_zone_type.Forest), (79200.0, 330.0, track_zone_type.Forest),
+                (80600.0, 140.0, track_zone_type.Forest)
+            }
+        else if (Variant = 3):
+            array{
+                (42000.0, 130.0, track_zone_type.Ramp), (42800.0, 330.0, track_zone_type.JumpGap), (43600.0, 200.0, track_zone_type.Forest),
+                (44400.0, 130.0, track_zone_type.Ramp), (45200.0, 330.0, track_zone_type.JumpGap), (46600.0, 130.0, track_zone_type.Forest),
+                (56500.0, 130.0, track_zone_type.Ramp), (58500.0, 440.0 + KickCm, track_zone_type.JumpGap), (60500.0, 240.0, track_zone_type.Forest),
+                (86000.0, 130.0, track_zone_type.Ramp), (87600.0, 330.0, track_zone_type.JumpGap), (89200.0, 150.0, track_zone_type.Forest)
+            }
+        else:
+            array{}
+
+        PathWidth := (840.0 - 130.0 * LevelFactor) * WidthScale
+        FinishPos := vector3{Forward := 95000.0, Left := 0.0, Up := 110.0}
+        # (Forward, Left, Up, zone). The editor script that plants the trees uses the same points.
+        Route := array{
+            (8800.0, 0.0, 1480.0, track_zone_type.Dirt),
+            (11200.0, 287.0, 1120.0, track_zone_type.Dirt),
+            (13600.0, 999.0, 640.0, track_zone_type.Forest),
+            (16000.0, 1763.0, 270.0, track_zone_type.Forest),
+            (18500.0, 2187.0, 140.0, track_zone_type.Forest),
+            (21000.0, 1819.0, 140.0, track_zone_type.Forest),
+            (22400.0, 1155.0, 240.0, track_zone_type.Forest),
+            (23300.0, 607.0, 330.0, track_zone_type.WoodDeck),
+            (25700.0, -1007.0, 330.0, track_zone_type.Forest),
+            (26900.0, -1719.0, 220.0, track_zone_type.Forest),
+            (28500.0, -2383.0, 110.0, track_zone_type.Forest),
+            (30000.0, -2600.0, 110.0, track_zone_type.Forest),
+            (32000.0, -2208.0, 110.0, track_zone_type.Forest),
+            (33300.0, -1594.0, 130.0, track_zone_type.Ramp),
+            (34500.0, -871.0, 330.0 + KickCm, track_zone_type.JumpGap),
+            (35900.0, 22.0, 230.0, track_zone_type.Forest),
+            (37400.0, 853.0, 120.0, track_zone_type.Forest),
+            (40000.0, 1500.0, 110.0, track_zone_type.Forest),
+            (42000.0, 1163.0, 110.0, track_zone_type.Forest),
+            (42800.0, 872.0, 230.0, track_zone_type.Forest),
+            (43600.0, 530.0, 110.0, track_zone_type.Forest),
+            (44400.0, 170.0, 230.0, track_zone_type.Forest),
+            (45200.0, -172.0, 110.0, track_zone_type.Forest),
+            (46600.0, -631.0, 110.0, track_zone_type.Forest),
+            (48000.0, -800.0, 110.0, track_zone_type.Forest),
+            (50000.0, -505.0, 110.0, track_zone_type.Forest),
+            (52000.0, 300.0, 130.0, track_zone_type.Ramp),
+            (53300.0, 999.0, 400.0 + KickCm, track_zone_type.JumpGap),
+            (54900.0, 1914.0, 270.0, track_zone_type.Forest),
+            (56500.0, 2739.0, 120.0, track_zone_type.Forest),
+            (58500.0, 3433.0, 110.0, track_zone_type.Forest),
+            (60500.0, 3566.0, 160.0, track_zone_type.Forest),
+            (62300.0, 2913.0, 280.0, track_zone_type.Forest),
+            (64000.0, 1671.0, 420.0, track_zone_type.WoodDeck),
+            (67000.0, -1071.0, 420.0, track_zone_type.Forest),
+            (68600.0, -2255.0, 230.0, track_zone_type.Forest),
+            (69800.0, -2808.0, 120.0, track_zone_type.Forest),
+            (71000.0, -3000.0, 110.0, track_zone_type.Forest),
+            (73000.0, -2667.0, 110.0, track_zone_type.Forest),
+            (75000.0, -1772.0, 130.0, track_zone_type.Ramp),
+            (76300.0, -1020.0, 360.0 + KickCm, track_zone_type.JumpGap),
+            (77700.0, -194.0, 240.0, track_zone_type.Forest),
+            (79200.0, 564.0, 115.0, track_zone_type.Forest),
+            (80600.0, 1034.0, 110.0, track_zone_type.Forest),
+            (82000.0, 1200.0, 110.0, track_zone_type.Forest),
+            (84000.0, 1060.0, 110.0, track_zone_type.Forest),
+            (86000.0, 704.0, 210.0, track_zone_type.Forest),
+            (87600.0, 375.0, 110.0, track_zone_type.Forest),
+            (89200.0, 115.0, 220.0, track_zone_type.Forest),
+            (90800.0, 0.0, 110.0, track_zone_type.Forest),
+            (92600.0, 0.0, 110.0, track_zone_type.Forest)
+        }
+        for (Step : Route):
+            var StepUp:float = Step(2)
+            var StepZone:track_zone_type = Step(3)
+            for (Change : Changes, Change(0) = Step(0)):
+                set StepUp = Change(1)
+                set StepZone = Change(2)
+            Pos := vector3{Forward := Step(0), Left := Step(1), Up := StepUp}
+            StepWidth := if (StepZone = track_zone_type.WoodDeck) { PathWidth * 0.80 } else { PathWidth }
+            AppendPoint(Pos, StepWidth, 0.0, StepZone)
+            # The four checkpoints sit on the outermost point of a bend, where the path runs straight ahead.
+            if (Step(0) = 30000.0 or Step(0) = 48000.0 or Step(0) = 71000.0 or Step(0) = 82000.0):
+                set Checkpoints += array{
+                    track_checkpoint_data{
+                        Index := CheckpointIdx,
+                        Position := Pos,
+                        YawRad := 0.0,
+                        ForwardDir := vector3{Forward := 1.0, Left := 0.0, Up := 0.0},
+                        DistanceCm := ApproxDist
+                    }
+                }
+                set CheckpointIdx += 1
+
+        AppendPoint(FinishPos, PathWidth + 240.0, 0.0, track_zone_type.Finish)
+        AppendPoint(vector3{Forward := 97600.0, Left := 0.0, Up := 110.0}, PathWidth + 420.0, 0.0, track_zone_type.Finish)
+        AppendPoint(vector3{Forward := 98800.0, Left := 0.0, Up := 110.0}, PathWidth + 420.0, 0.0, track_zone_type.Finish)
+
+        # Rocks on one side of the path, away from jumps, bridges and checkpoints. More of them on high levels.
+        RockSpots := array{
+            (18500.0, 2187.0, 140.0), (21000.0, 1819.0, 140.0), (28500.0, -2383.0, 110.0), (40000.0, 1500.0, 110.0),
+            (50000.0, -505.0, 110.0), (58500.0, 3433.0, 110.0), (60500.0, 3566.0, 160.0), (73000.0, -2667.0, 110.0),
+            (80600.0, 1034.0, 110.0), (84000.0, 1060.0, 110.0), (87600.0, 375.0, 110.0)
+        }
+        for (Spot : RockSpots):
+            Chance := RollRange(0.0, 1.0)
+            Side := if (RollRange(-1.0, 1.0) >= 0.0) { 1.0 } else { -1.0 }
+            var RockUp:float = Spot(2)
+            # No rocks on ramps, walkways or the landing of the variant 3 jump.
+            var IsFree:logic = if (Variant = 3, Spot(0) = 60500.0) { false } else { true }
+            for (Change : Changes, Change(0) = Spot(0)):
+                set RockUp = Change(1)
+                if (Change(2) <> track_zone_type.Forest):
+                    set IsFree = false
+            if (IsFree?, Chance <= 0.45 + 0.55 * LevelFactor):
+                set TrialsMovers += array{
+                    trials_mover_data{
+                        Kind := trials_mover_kind.Rock,
+                        TopCenter := vector3{Forward := Spot(0), Left := Spot(1) + Side * PathWidth * 0.27, Up := RockUp},
+                        LengthCm := PathWidth * 0.28
+                    }
+                }
+        FinishPos
+
     # Flat golden Olympic finish apron after the final Ski Jump landing hill.
     AddSkiJumpFinishApron()<transacts>:vector3 =
         FinishPos := vector3{Forward := CurF + 1800.0, Left := 0.0, Up := CurU}
@@ -1361,6 +2097,8 @@ ResolveThemeForArchetype<public>(Arch:track_archetype, SafeLevel:int)<computes>:
                 (track_archetype.WhoopsCanyon, "CAÑÓN DE WHOOPS", track_surface_type.SnowTrack, "NIEVE COMPACTA")
             else:
                 (track_archetype.WhoopsCanyon, "CAÑÓN DE WHOOPS", track_surface_type.Dirt, "TIERRA ALPINA")
+        track_archetype.AlpineForest =>
+            (track_archetype.AlpineForest, "BOSQUE ALPINO", track_surface_type.Dirt, "CAMINO DE BOSQUE")
         _ =>
             IsHigh := if (SafeLevel >= 9) { true } else { false }
             if (IsHigh?):
@@ -1368,12 +2106,12 @@ ResolveThemeForArchetype<public>(Arch:track_archetype, SafeLevel:int)<computes>:
             else:
                 (track_archetype.AlpineRidge, "CRESTA ALPINA", track_surface_type.Dirt, "TIERRA ALPINA")
 
-# Selects stage archetype deterministically across the 8-archetype Arcade Mix cycle:
+# Selects stage archetype deterministically across the 9-archetype Arcade Mix cycle:
 #   Lv 1: Cresta Alpina     | Lv 2: Ski Jumping Alpino | Lv 3: Trials Alpino 2.5D (78° oblique camera!)
 #   Lv 4: Grand Prix Alpino | Lv 5: Descenso Glaciar   | Lv 6: Puerto de Montaña
-#   Lv 7: Puentes del Abismo| Lv 8: Cañón de Whoops
+#   Lv 7: Puentes del Abismo| Lv 8: Cañón de Whoops   | Lv 9: Bosque Alpino
 ResolveStageTheme<public>(Seed:int, SafeLevel:int)<computes>:tuple(track_archetype, string, track_surface_type, string) =
-    ArchIdx := if (M := Mod[SafeLevel - 1, 8]) { M } else { 0 }
+    ArchIdx := if (M := Mod[SafeLevel - 1, ArchetypeCount]) { M } else { 0 }
     PickedArch := GetArchetypeFromIndex(ArchIdx)
     ResolveThemeForArchetype(PickedArch, SafeLevel)
 
@@ -1391,7 +2129,27 @@ ComputeStageParTime<public>(Arch:track_archetype, TotalLengthCm:float)<computes>
 
 # Generates a deterministic modular point-to-point alpine motocross stage using Arcade Mix progression.
 GenerateAlpineTrack<public>(Seed:int, DifficultyLevel:int)<transacts>:generated_track_data =
-    GenerateAlpineTrackWithMode(Seed, DifficultyLevel, false, track_archetype.AlpineRidge)
+    GenerateAlpineTrackWithMode(Seed, DifficultyLevel, false, track_archetype.AlpineRidge, 0)
+
+# Track difficulty 0.0 .. 1.0. Vertigo, Glacier and Extreme (cups 1..3) start as if they were 1, 2 and 3 levels
+# ahead of the Classic Cup. Freestyle (cup 4) is like the Classic Cup.
+GetTrackLevelFactor<public>(CupIdx:int, SafeLevel:int)<computes>:float =
+    CupSteps := if (CupIdx >= 1 and CupIdx <= 3) { CupIdx } else { 0 }
+    ClampFloat(IntToFloat(SafeLevel - 1 + CupSteps) * 0.22, 0.0, 1.0)
+
+# From level 6 the factor above is already at its top in every cup, so the harder cups also have a narrower road.
+# Trials and Grand Prix keep their width: they are built with fixed size pieces.
+GetCupWidthScale<public>(CupIdx:int, Arch:track_archetype)<computes>:float =
+    if (Arch = track_archetype.AlpineTrials or Arch = track_archetype.AlpineGrandPrix):
+        1.0
+    else if (CupIdx = 1):
+        0.97
+    else if (CupIdx = 2):
+        0.94
+    else if (CupIdx = 3):
+        0.90
+    else:
+        1.0
 
 # Generates a deterministic stage either following Arcade Mix (LockArchetype = false)
 # or locked to a player-selected archetype (LockArchetype = true).
@@ -1399,10 +2157,11 @@ GenerateAlpineTrackWithMode<public>(
     Seed:int,
     DifficultyLevel:int,
     LockArchetype:logic,
-    ForcedArchetype:track_archetype
+    ForcedArchetype:track_archetype,
+    CupIdx:int
 )<transacts>:generated_track_data =
     SafeLevel := if (DifficultyLevel < 1) { 1 } else { DifficultyLevel }
-    LevelFactor := ClampFloat(IntToFloat(SafeLevel - 1) * 0.22, 0.0, 1.0)
+    LevelFactor := GetTrackLevelFactor(CupIdx, SafeLevel)
 
     Theme := if (LockArchetype?):
         ResolveThemeForArchetype(ForcedArchetype, SafeLevel)
@@ -1413,7 +2172,8 @@ GenerateAlpineTrackWithMode<public>(
     StageSurf := Theme(2)
     SurfName := Theme(3)
 
-    BaseWidth := 900.0 - 210.0 * LevelFactor        # 9.0 m (Lv1) -> 6.9 m (Lv6+)
+    WidthScale := GetCupWidthScale(CupIdx, StageArch)
+    BaseWidth := (900.0 - 210.0 * LevelFactor) * WidthScale        # Classic: 9.0 m (Lv1) -> 6.9 m (Lv6+)
     BridgeWidth := 500.0 - 180.0 * LevelFactor      # 5.0 m (Lv1) -> 3.2 m (Lv6+)
     LandingWidth := BaseWidth + 190.0
     CurveAmp := 1300.0 + 1900.0 * LevelFactor
@@ -1429,6 +2189,7 @@ GenerateAlpineTrackWithMode<public>(
     Builder := alpine_stage_builder{
         SafeLevel := SafeLevel,
         LevelFactor := LevelFactor,
+        WidthScale := WidthScale,
         BaseWidth := BaseWidth,
         BridgeWidth := BridgeWidth,
         LandingWidth := LandingWidth,
@@ -1448,25 +2209,92 @@ GenerateAlpineTrackWithMode<public>(
         Builder.AddTrialsOriginCorridor()
     else:
         Builder.AddOriginCorridor()
+        # Straight until the last village cabin (it ends at Forward 8576): the spiral turns back 22 m and used to
+        # cross a cabin when it was the first section. The forest route has its own point here.
+        if (StageArch <> track_archetype.AlpineForest):
+            Builder.AppendPoint(vector3{Forward := 8800.0, Left := 0.0, Up := 1510.0}, BaseWidth, 0.0, track_zone_type.Dirt)
 
     # --- ARCHETYPE-DRIVEN MODULAR SECTORS (Checkpoints 1..4 with straight safe zones) ---
     # Seed drives genuine layout variety across every archetype while respecting prop pool limits & safe corridors.
-    SeedMod4 := if (M4 := Mod[Abs(Seed) + SafeLevel - 1, 4]) { M4 } else { 0 }
-    SeedMod8 := if (M8 := Mod[Abs(Seed) + SafeLevel - 1, 8]) { M8 } else { 0 }
+    # The seed grows by 17 per level. Arcade Mix repeats a mode every 9 levels, so there the layout depends on the
+    # cycle number instead (step 5 has no common factor with 4, 6 or 12). In both cases a mode visits all its
+    # layouts before repeating one.
+    ArcadeCycle := if (LockArchetype = false, Q9 := Quotient[SafeLevel - 1, ArchetypeCount]) { Q9 } else { 0 }
+    LayoutSeed := if (LockArchetype?) { Abs(Seed) } else { Abs(Seed - 17 * (SafeLevel - 1)) + ArcadeCycle * 5 }
+    # Ridge, Glacier, Pass, Bridges and Whoops have six layouts: 0..3 classic, 4..5 from 0.3.0.
+    HasSixLayouts := if (StageArch = track_archetype.AlpineTrials or StageArch = track_archetype.AlpineGrandPrix or StageArch = track_archetype.SkiJumping or StageArch = track_archetype.AlpineForest) { false } else { true }
+    # The order keeps the two new ones apart. Arcade Mix adds the mode index, as the locked modes do in their seed,
+    # so its first cycle does not show the same slot in the five modes.
+    SixSeed := if (LockArchetype?) { LayoutSeed } else { LayoutSeed + 31 * GetArchetypeIndex(StageArch) }
+    SixOrder := array{0, 4, 1, 2, 5, 3}
+    SeedMod6 := if (M6 := Mod[SixSeed, 6], Slot := SixOrder[M6]) { Slot } else { 0 }
+    SeedMod4 := if (HasSixLayouts?) { SeedMod6 } else if (M4 := Mod[LayoutSeed, 4]) { M4 } else { 0 }
+    IsModernB := if (SeedMod6 = 5) { true } else { false }
 
     var FinishPos:vector3 = vector3{}
     case (StageArch):
+        track_archetype.AlpineForest =>
+            # + 3: the first level of the Classic Cup is variant 0.
+            set FinishPos = Builder.AddForestStage(if (M4 := Mod[LayoutSeed + 3, 4]) { M4 } else { 0 })
+
         track_archetype.AlpineTrials =>
-            # Authentic 2.5D Trials obstacle course (78° oblique camera!) with 8 distinct obstacle blueprints
+            # Authentic 2.5D Trials obstacle course (78° oblique camera!) with 12 distinct obstacle blueprints
             # driven by (Seed, Level) while staying strictly within the 34-log and 4-stair prop pools.
             StepRise := (205.0 + 45.0 * LevelFactor) * Builder.RollRange(0.92, 1.10)
             BeamGap := (1120.0 + 240.0 * LevelFactor) * Builder.RollRange(0.94, 1.08)
-            TrialsVariant := SeedMod8
+            # The seed grows by 17 per level, so in Trials mode 12 levels in a row visit the 12 layouts once.
+            # One of every three slots is a moving-obstacle layout (8..11); the rest are 0..7.
+            TrialsSlot := if (M12 := Mod[LayoutSeed + 2, 12]) { M12 } else { 0 }
+            SlotThird := if (Q3 := Quotient[TrialsSlot, 3]) { Q3 } else { 0 }
+            TrialsVariant := if (R3 := Mod[TrialsSlot, 3], R3 = 0) { 8 + SlotThird } else { TrialsSlot - SlotThird - 1 }
 
             # CP 01 right atop the initial village climb
             Builder.AddTrialsSafeCheckpoint()
 
-            if (TrialsVariant = 0):
+            if (TrialsVariant = 8):
+                # The Tower: Double Seesaw + Skill Looping 360° + Lift Tower + Crazy Logs + Giant Descent
+                Builder.AddTrialsDoubleSeesawSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsVerticalLoopSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsLiftTowerSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsCrazyLogsSection()
+                Builder.AddTrialsGiantDescentSection()
+                set FinishPos = Builder.AddTrialsSummitFinish()
+            else if (TrialsVariant = 9):
+                # Living Stairs: Lift + Climbing Islands + Skill Looping 360° + Seesaw Cascade
+                Builder.AddTrialsLiftSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsWaveIslandsSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsVerticalLoopSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsSeesawCascadeSection()
+                set FinishPos = Builder.AddTrialsSummitFinish()
+            else if (TrialsVariant = 10):
+                # Up and Down: Seesaw to Lift + Steel Beam Leap + Lift Tower + Giant Descent + The Madness
+                Builder.AddTrialsSeesawToLiftSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsSteelBeamAndGap(BeamGap)
+                Builder.AddTrialsLiftTowerSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsGiantDescentSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsMadnessSection()
+                set FinishPos = Builder.AddTrialsSummitFinish()
+            else if (TrialsVariant = 11):
+                # Alpine Circus: Seesaw Cascade + Sawmill Logs + Crazy Logs and Meeting Platforms + The Madness
+                Builder.AddTrialsSeesawCascadeSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsLogBalanceSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsCrazyLogsSection()
+                Builder.AddTrialsMeetingPlatformsSection()
+                Builder.AddTrialsSafeCheckpoint()
+                Builder.AddTrialsMadnessSection()
+                set FinishPos = Builder.AddTrialsSummitFinish()
+            else if (TrialsVariant = 0):
                 # Sawmill Logs + Skill Looping 360° + Step-Up Staircase + Rollers
                 Builder.AddTrialsLogBalanceSection()
                 Builder.AddTrialsSafeCheckpoint()
@@ -1478,12 +2306,12 @@ GenerateAlpineTrackWithMode<public>(
                 Builder.AddTrialsTechnicalRollers(4)
                 set FinishPos = Builder.AddTrialsSummitFinish()
             else if (TrialsVariant = 1):
-                # Floating Wood Islands + Steep Alpine Drop & Mega Jump + Log/Beam Gauntlet + Sawtooth Drop
+                # Floating Wood Islands + Steep Alpine Drop & Mega Jump + Double Seesaw + Sawtooth Drop
                 Builder.AddTrialsTwinGapIslands(3)
                 Builder.AddTrialsSafeCheckpoint()
                 Builder.AddTrialsSteepAlpineDropAndMegaJump()
                 Builder.AddTrialsSafeCheckpoint()
-                Builder.AddTrialsAlternatingLogAndBeamGauntlet()
+                Builder.AddTrialsDoubleSeesawSection()
                 Builder.AddTrialsSafeCheckpoint()
                 Builder.AddTrialsSawtoothStairDrop()
                 set FinishPos = Builder.AddTrialsSummitFinish()
@@ -1498,7 +2326,7 @@ GenerateAlpineTrackWithMode<public>(
                 Builder.AddTrialsSteepAlpineDropAndMegaJump()
                 set FinishPos = Builder.AddTrialsSummitFinish()
             else if (TrialsVariant = 3):
-                # Extreme Mountain Trials — Mega Drop + Step-Up Staircase + Skill Looping + Sawtooth Rollers
+                # Extreme Mountain Trials — Mega Drop + Step-Up Staircase + Skill Looping + Sawtooth + Crazy Logs
                 Builder.AddTrialsSteepAlpineDropAndMegaJump()
                 Builder.AddTrialsSafeCheckpoint()
                 Builder.AddTrialsStepUpStaircase(3, StepRise)
@@ -1507,7 +2335,7 @@ GenerateAlpineTrackWithMode<public>(
                 Builder.AddTrialsVerticalLoopSection()
                 Builder.AddTrialsSafeCheckpoint()
                 Builder.AddTrialsSawtoothStairDrop()
-                Builder.AddTrialsTechnicalRollers(5)
+                Builder.AddTrialsCrazyLogsSection()
                 set FinishPos = Builder.AddTrialsSummitFinish()
             else if (TrialsVariant = 4):
                 # Sawtooth Descent + Sawmill Logs + Steel Beam & Rollers + Finale 360° Looping
@@ -1521,13 +2349,13 @@ GenerateAlpineTrackWithMode<public>(
                 Builder.AddTrialsVerticalLoopSection()
                 set FinishPos = Builder.AddTrialsSummitFinish()
             else if (TrialsVariant = 5):
-                # Ascending Staircase & Rollers + Steep Mega Jump + Wood Islands + Log/Beam Gauntlet
+                # Ascending Staircase & Rollers + Steep Mega Jump + Lift + Log/Beam Gauntlet
                 Builder.AddTrialsStepUpStaircase(3, StepRise)
                 Builder.AddTrialsTechnicalRollers(4)
                 Builder.AddTrialsSafeCheckpoint()
                 Builder.AddTrialsSteepAlpineDropAndMegaJump()
                 Builder.AddTrialsSafeCheckpoint()
-                Builder.AddTrialsTwinGapIslands(3)
+                Builder.AddTrialsLiftSection()
                 Builder.AddTrialsSafeCheckpoint()
                 Builder.AddTrialsAlternatingLogAndBeamGauntlet()
                 set FinishPos = Builder.AddTrialsSummitFinish()
@@ -1543,7 +2371,7 @@ GenerateAlpineTrackWithMode<public>(
                 Builder.AddTrialsLogBalanceSection()
                 set FinishPos = Builder.AddTrialsSummitFinish()
             else:
-                # High-Tempo Rollers + Gauntlet + Step-Up Staircase + Steep Mega Jump + Floating Islands
+                # High-Tempo Rollers + Gauntlet + Step-Up Staircase + Steep Mega Jump + Meeting Platforms
                 Builder.AddTrialsTechnicalRollers(5)
                 Builder.AddTrialsAlternatingLogAndBeamGauntlet()
                 Builder.AddTrialsSafeCheckpoint()
@@ -1551,7 +2379,7 @@ GenerateAlpineTrackWithMode<public>(
                 Builder.AddTrialsSafeCheckpoint()
                 Builder.AddTrialsSteepAlpineDropAndMegaJump()
                 Builder.AddTrialsSafeCheckpoint()
-                Builder.AddTrialsTwinGapIslands(3)
+                Builder.AddTrialsMeetingPlatformsSection()
                 set FinishPos = Builder.AddTrialsSummitFinish()
 
         track_archetype.AlpineGrandPrix =>
@@ -1645,59 +2473,13 @@ GenerateAlpineTrackWithMode<public>(
             set FinishPos = Builder.AddModularGrandPrixFinish()
 
         track_archetype.SkiJumping =>
-            Drop1 := 1450.0 * Builder.RollRange(0.92, 1.08)
-            Kick1 := 380.0 * Builder.RollRange(0.92, 1.10)
-            Drop2 := 1650.0 * Builder.RollRange(0.92, 1.08)
-            Kick2 := 430.0 * Builder.RollRange(0.92, 1.10)
-
-            if (SeedMod4 = 0):
-                Builder.AddElevationShift(1100.0, InitTurnSign * 900.0, 7200.0)
-                Builder.AddElevationShift(1050.0, -InitTurnSign * 900.0, 7200.0)
-                Builder.AddSafeCheckpoint() # CP 01
-                Builder.AddSkiJumpChute(Drop1, Kick1, false, "TRAMPOLÍN DEL GLACIAR")
-                Builder.AddSafeCheckpoint() # CP 02
-                Builder.AddElevationShift(1180.0, -InitTurnSign * 1150.0, 7400.0)
-                Builder.AddSafeCheckpoint() # CP 03
-                Builder.AddElevationShift(1180.0, InitTurnSign * 1150.0, 7400.0)
-                Builder.AddSafeCheckpoint() # CP 04
-            else if (SeedMod4 = 1):
-                Builder.AddElevationShift(1200.0, -InitTurnSign * 1250.0, 6800.0)
-                Builder.AddBankedHairpin(InitTurnSign, 950.0)
-                Builder.AddSafeCheckpoint() # CP 01
-                Builder.AddSkiJumpChute(Drop1, Kick1, false, "TRAMPOLÍN DEL GLACIAR")
-                Builder.AddSafeCheckpoint() # CP 02
-                Builder.AddWhoopsSection(4, 1040.0, 88.0 + 25.0 * LevelFactor)
-                Builder.AddElevationShift(1150.0, InitTurnSign * 1000.0, 7200.0)
-                Builder.AddSafeCheckpoint() # CP 03
-                Builder.AddElevationShift(1200.0, -InitTurnSign * 1000.0, 7000.0)
-                Builder.AddSafeCheckpoint() # CP 04
-            else if (SeedMod4 = 2):
-                Builder.AddElevationShift(1050.0, InitTurnSign * 1300.0, 6800.0)
-                Builder.AddElevationShift(1100.0, InitTurnSign * 450.0, 6800.0)
-                Builder.AddSafeCheckpoint() # CP 01
-                Builder.AddSkiJumpChute(Drop1, Kick1, false, "TRAMPOLÍN DEL GLACIAR")
-                Builder.AddSafeCheckpoint() # CP 02
-                Builder.AddElevationShift(1150.0, -InitTurnSign * 1350.0, 7000.0)
-                Builder.AddSafeCheckpoint() # CP 03
-                Builder.AddJumpFeature(1)
-                Builder.AddElevationShift(1180.0, InitTurnSign * 950.0, 6800.0)
-                Builder.AddSafeCheckpoint() # CP 04
-            else:
-                Builder.AddBankedHairpin(-InitTurnSign, 1050.0)
-                Builder.AddElevationShift(1100.0, InitTurnSign * 1100.0, 6600.0)
-                Builder.AddSafeCheckpoint() # CP 01
-                Builder.AddSkiJumpChute(Drop1, Kick1, false, "TRAMPOLÍN DEL GLACIAR")
-                Builder.AddSafeCheckpoint() # CP 02
-                Builder.AddElevationShift(1200.0, InitTurnSign * 1050.0, 7200.0)
-                Builder.AddSafeCheckpoint() # CP 03
-                Builder.AddElevationShift(1160.0, -InitTurnSign * 1250.0, 7000.0)
-                Builder.AddWhoopsSection(4, 1020.0, 85.0 + 25.0 * LevelFactor)
-                Builder.AddSafeCheckpoint() # CP 04
-            Builder.AddSkiJumpChute(Drop2, Kick2, true, "GRAN TRAMPOLÍN OLÍMPICO")
+            Builder.AddSkiStage(if (M6 := Mod[LayoutSeed, 6]) { M6 } else { 0 })
             set FinishPos = Builder.AddSkiJumpFinishApron()
 
         track_archetype.GlacierDescent =>
-            if (SeedMod4 = 0):
+            if (SeedMod4 >= 4):
+                Builder.AddModernStage(StageArch, IsModernB)
+            else if (SeedMod4 = 0):
                 Builder.AddElevationShift(720.0, InitTurnSign * 1450.0, 7000.0)
                 Builder.AddJumpFeature(2)
                 Builder.AddSafeCheckpoint()
@@ -1761,7 +2543,9 @@ GenerateAlpineTrackWithMode<public>(
             set FinishPos = Builder.AddSummitFinish()
 
         track_archetype.MountainPass =>
-            if (SeedMod4 = 0):
+            if (SeedMod4 >= 4):
+                Builder.AddModernStage(StageArch, IsModernB)
+            else if (SeedMod4 = 0):
                 Builder.AddBankedHairpin(InitTurnSign, 520.0)
                 Builder.AddJumpFeature(1)
                 Builder.AddSafeCheckpoint()
@@ -1825,7 +2609,9 @@ GenerateAlpineTrackWithMode<public>(
             set FinishPos = Builder.AddSummitFinish()
 
         track_archetype.SkyBridges =>
-            if (SeedMod4 = 0):
+            if (SeedMod4 >= 4):
+                Builder.AddModernStage(StageArch, IsModernB)
+            else if (SeedMod4 = 0):
                 Builder.AddElevationShift(680.0, InitTurnSign * 1100.0, 6200.0)
                 Builder.AddLongSBridge(InitTurnSign)
                 Builder.AddSafeCheckpoint()
@@ -1888,7 +2674,9 @@ GenerateAlpineTrackWithMode<public>(
             set FinishPos = Builder.AddSummitFinish()
 
         track_archetype.WhoopsCanyon =>
-            if (SeedMod4 = 0):
+            if (SeedMod4 >= 4):
+                Builder.AddModernStage(StageArch, IsModernB)
+            else if (SeedMod4 = 0):
                 Builder.AddWhoopsSection(6, 980.0, 105.0 + 35.0 * LevelFactor)
                 Builder.AddJumpFeature(1)
                 Builder.AddSafeCheckpoint()
@@ -1951,7 +2739,9 @@ GenerateAlpineTrackWithMode<public>(
             set FinishPos = Builder.AddSummitFinish()
 
         _ =>
-            if (SeedMod4 = 0):
+            if (SeedMod4 >= 4):
+                Builder.AddModernStage(StageArch, IsModernB)
+            else if (SeedMod4 = 0):
                 Builder.AddElevationShift(380.0, InitTurnSign * 1650.0, 6600.0)
                 Builder.AddJumpFeature(0)
                 Builder.AddSafeCheckpoint()
@@ -2034,10 +2824,12 @@ GenerateAlpineTrackWithMode<public>(
         Callouts := Builder.Callouts,
         SkiJumpZones := Builder.SkiJumpZones,
         VerticalLoops := Builder.VerticalLoops,
+        TrialsMovers := Builder.TrialsMovers,
         FinishPosition := FinishPos,
         FinishYawRad := 0.0,
         TotalLengthCm := Builder.ApproxDist,
         StageParTimeSec := ParTimeSec,
+        LevelFactor := LevelFactor,
         MinForwardCm := 800.0,
         MaxForwardCm := FinishPos.Forward + 3000.0,
         MaxAbsLeftCm := Builder.MaxAbsLeftSeen + 800.0

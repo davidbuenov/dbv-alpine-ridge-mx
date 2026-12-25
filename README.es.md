@@ -12,7 +12,7 @@ Motocross alpino para Fortnite, de uno a cuatro jugadores, hecho con **UEFN y Ve
 
 ## El juego
 
-- 8 estilos de etapa, desde Ski Jumping hasta Trials Alpino 2.5D con cámara lateral, y Arcade Mix, que los encadena todos.
+- 9 estilos de etapa, desde Ski Jumping hasta Trials Alpino 2.5D con cámara lateral y el Bosque Alpino, y Arcade Mix, que los encadena todos.
 - 4 copas que cambian los trazados de cada estilo y un modo Freestyle sin fin.
 - Nitro recargable, cinco trucos aéreos que se encadenan, mejoras para la moto y seis pilotos con ventajas propias.
 - Medallas, récords personales y progreso guardado entre sesiones.

@@ -5,10 +5,10 @@
 // =============================================================================
 #import "../styles.typ": *
 
-#tema(1, "Mundo Alpino, 8 Arquetipos, Trials 2.5D y Arcos", estado: "Completado", modulos: ("Spline Math", "8 Arquetipos", "Trials 2.5D", "Arcos Truss"))
+#tema(1, "Mundo Alpino, 9 Modos, Bosque, Trials 2.5D y Arcos", estado: "Completado", modulos: ("Spline Math", "9 Arquetipos", "Bosque Alpino", "Trials 2.5D"))
 
 #objetivo[
-  Documentar cómo *DBV Alpine Ridge MX* combina el bioma alpino estático y los bloques modulares de Grand Prix en `MotocrossAlpino` con el motor de 8 arquetipos en Verse (`spline_math.verse` + `track_generator_component.verse`), detallando *Trials Alpino 2.5D*, el looping vertical de 360°, las zonas de salto de esquí, los Arcos de Campeonato Unificados y las zonas seguras antibucle.
+  Explicar cómo *DBV Alpine Ridge MX* combina el valle alpino de `MotocrossAlpino` con las pistas que genera Verse (`spline_math.verse` + `track_generator_component.verse`): los nueve modos, sus trazados, el *Bosque Alpino*, *Trials 2.5D*, Ski Jumping, los arcos y la reaparición.
 ]
 
 == Mundo Alpino Híbrido + Motor de Etapas en Tiempo de Ejecución
@@ -18,10 +18,11 @@
 ]
 
 #tabla(
-  (1.35fr, 2.35fr, 1.7fr),
+  (1.1fr, 1.9fr, auto),
   [*Capa*], [*Responsabilidad Implementada*], [*Implementación en UEFN 44*],
-  [Mundo Alpino Estático y Corredor Aldea], [Suelo nevado del valle (`Z = 0`), plataforma de salida (`Z = 1500`), 9 picos nevados, 8 acantilados, calle de la Aldea Alpina (`|Y| ~ 1200–2000`) con túnel `Ice House Hut B` (`X = 4363..5054`), props estilo Carrera (muros de neumáticos, farolas, banderas), Cascada Congelada y Arco Boreal.], [Actores externos de `/UEFNBootcampVerseProject/MotocrossAlpino`],
-  [Motor de 8 Arquetipos y Piscina Grand Prix], [Losas `MyBox` alineadas por cuerda en 8 arquetipos (incl. troncos, looping 360° y viga I en `AlpineTrials` 2.5D), 5 superficies, zonas de vuelo Ski Jumping, 26 bloques `Racetrack Gallery E`, bifurcaciones Nv 3+, Arcos Truss Unificados y `SM_Gorila_Kaiju` en meta.], [`spline_math.verse` + `track_generator_component.verse` + `race_manager_component.verse`],
+  [Mundo Alpino Estático y Corredor Aldea], [Suelo nevado del valle (`Z = 0`), plataforma de salida (`Z = 1500`), 9 picos nevados, 8 acantilados, calle de la Aldea Alpina (`|Y| ~ 1200–2000`) con túnel `Ice House Hut B` (`X = 4363..5054`), props de circuito (muros de neumáticos, farolas, banderas), Cascada Congelada y Arco Boreal.], [Actores de `MotocrossAlpino`],
+  [Bosque Alpino], [Unos 3900 pinos nevados de varios tamaños colocados con PCG, que cubren cerca del 60 % del recorrido del modo Bosque y clarean hacia la aldea y la meta, más 25 cabañas de troncos.], [Volumen y grafo PCG en `MotocrossAlpino`],
+  [Motor de 9 Arquetipos y Piscina Grand Prix], [Losas `MyBox` alineadas por cuerda en 9 arquetipos, 5 superficies, zonas de vuelo Ski Jumping, 26 bloques `Racetrack Gallery E`, bifurcaciones Nv 3+, Arcos Truss Unificados y `SM_Gorila_Kaiju` en meta.], [Los módulos Verse de pista y de carrera (capítulo 4)],
 )
 
 == Losas Alineadas por Cuerda y Suspensión Sin Escalones
@@ -33,43 +34,58 @@ Cada etapa recibe `(Seed: int, DifficultyLevel: int)` (más el arquetipo fijado 
 - *Muestreo adaptativo y solapamiento*: Los tramos normales muestrean a `SegmentStepCm = 240`; rampas, aterrizajes, huecos de salto y whoops se estrechan a `RampStepCm = 140`, con `SeamOverlapCm = 14` de solapamiento en cada junta.
 - *Colisión unificada y pilares de granito*: Todas las losas instancian `/UEFNBootcampVerseProject/Meshes/MyBox` (`100 × 100 × 100 cm`, pivote inferior central `Z = 0`, casco convexo de 8 vértices, `BlockAll`), apoyadas cada `10` losas a partir de `X >= 6800` sobre pilares verticales `MI_Alpine_Support` anclados a `ValleyFloorUp = -400`.
 
-#figura("track_archetypes_flow.svg", [Arquitectura implementada de 8 arquetipos: salida por la Aldea Alpina + Túnel de Hielo, losas alineadas por cuerda, carril vertical de `TRIALS ALPINO 2.5D` (troncos, looping 360°, viga I), zonas seguras planas de ~22 m, bifurcaciones ámbar desde Nv 3+, arcos truss unificados y `SM_Gorila_Kaiju` dinámico en meta.])
+#figura("track_archetypes_flow.svg", [Recorrido de una etapa: aldea y túnel de hielo, sectores generados, checkpoints con zona plana de ~22 m, bifurcación desde el nivel 3 y meta. Abajo, los nueve arquetipos en el orden de una copa.])
 
-== Ocho Arquetipos Intercalados y Cinco Superficies
+== Nueve Arquetipos y Cinco Superficies
 
-`ResolveStageTheme` rota de forma determinista por *8 arquetipos distintos* (`Mod[SafeLevel - 1, 8]`) en *Arcade Mix*, o mantiene fijo el arquetipo elegido por el jugador a través de niveles progresivos en *Modo Arquetipo*:
+*Arcade Mix* recorre los *9 arquetipos* en este orden (`ResolveStageTheme`, `Mod[SafeLevel - 1, 9]`) y termina. En un *modo suelto*, el arquetipo es siempre el mismo y sube el nivel:
 
 #tabla(
-  (0.6fr, 1.35fr, 1.2fr, 2.25fr),
+  (auto, 1.25fr, auto, 2fr),
   [*Ciclo*], [*Arquetipo de Etapa*], [*Superficie Principal*], [*Rasgos Distintivos de Pista y Jugabilidad*],
   [`Nv 1`], [`CRESTA ALPINA`], [`MI_Alpine_Dirt` (`Gravel` Nv 9+)], [Cresta alpina equilibrada con gran salto, horquillas peraltadas, puente S de madera, whoops/step-ups y salto final.],
-  [`Nv 2`], [`SKI JUMPING ALPINO`], [`MI_Alpine_SnowTrack`], [Torres gemelas de gran altitud (`Z ~ 3700–3900`), rampas de lanzamiento (`TRAMPOLÍN DEL GLACIAR` y `GRAN TRAMPOLÍN OLÍMPICO`) y colinas de aterrizaje de 125 m con puntuación en vivo.],
-  [`Nv 3`], [`TRIALS ALPINO 2.5D` ★], [`Gravel` + Troncos + Acero], [*Cámara lateral oblicua a 78°* sobre un carril guiado recto (`Left = 0`): 3 troncos longitudinales de equilibrio, *Looping Vertical Helicoidal de 360°* con turbo automático, escalinata industrial y viga I de acero de `155 cm`.],
+  [`Nv 2`], [`SKI JUMPING ALPINO`], [`MI_Alpine_SnowTrack`], [Primer salto con hueco de 28 m y salto final desde una torre de 85 m, con unos 90 m de vuelo calculados. Seis etapas: La Gran Subida, Torre en Espiral, Doble Trampolín, Vuelo Largo, Puentes en el Cielo, y Eslalon y Doble Espiral.],
+  [`Nv 3`], [`TRIALS ALPINO 2.5D` ★], [Madera, troncos y acero], [*Cámara lateral* sobre un carril recto con 12 trazados: troncos, *looping de 360°*, viga de acero y obstáculos móviles.],
   [`Nv 4`], [`GRAND PRIX ALPINO`], [`Racetrack Gallery E` Asfalto], [Circuito modular de asfalto enlazando 23 piezas enrasadas de 10,24 m de ancho (`Straight4x1`, `Bridge4x1`, `SLeft`, `SRight`, `RampUp`, `RampLanding`, `Finishline1x1`) de la piscina `GrandPrixPool`.],
   [`Nv 5`], [`DESCENSO GLACIAR`], [`MI_Alpine_SnowTrack`], [Bajada veloz sobre nieve compactada con peraltes amplios, saltos step-down dobles y whoops rítmicos.],
   [`Nv 6`], [`PUERTO DE MONTAÑA`], [`MI_Alpine_Asphalt`], [Puerto técnico de asfalto que combina horquillas de alto peralte, subidas escalonadas y curvas enlazadas.],
   [`Nv 7`], [`PUENTES DEL ABISMO`], [`MI_Alpine_Gravel` + `WoodPlanks`], [Puentes S estrechos de madera de cedro `M_Alpine_WoodPlanks` suspendidos sobre el valle con bordes naranjas visuales.],
   [`Nv 8`], [`CAÑÓN DE WHOOPS`], [`Dirt` / `SnowTrack` (alternado)], [Densas secciones consecutivas de olas rítmicas (`RampStepCm = 140`) que premian el control del gas y la suspensión.],
+  [`Nv 9`], [`BOSQUE ALPINO`], [`MI_Alpine_Dirt`], [Camino a ras de suelo por el valle, entre árboles, con puentes y saltos y cuatro variantes.],
 )
+
+=== Seis tramos nuevos y seis trazados por modo
+La v0.3.0 añade *espiral peraltada*, *salto a dos alturas*, *túnel de hielo*, *puente roto*, *eslalon entre rocas* y *balancín gigante*. Cresta, Descenso, Puerto, Puentes y Whoops tienen seis trazados cada uno, nunca repiten un tramo dos veces seguidas y recorren todos sus trazados antes de volver a uno.
 
 Desde el *Nivel de Dificultad 3*, las etapas spline (`GlacierDescent`, `MountainPass`, `SkyBridges`, `WhoopsCanyon`, `AlpineRidge`) generan una *Bifurcación Riesgo/Recompensa* (`ForkControlPoints`) señalizada por un *arco metálico ámbar* (`BuildForkArchEntities`), eligiendo entre la ruta principal peraltada o un atajo elevado más estrecho.
 
-== `TRIALS ALPINO 2.5D` — Cámara Lateral 78° y Obstáculos Auténticos
+== `BOSQUE ALPINO` — El Camino a Ras de Suelo
 
-Inspirado en los clásicos de motos Trials en 2.5D, el Nivel 3 de *Arcade Mix* (o seleccionable en cualquier momento desde el *Selector de Modo*) transforma la experiencia en un desafío vertical de precisión:
+El camino sale de la aldea, baja al fondo del valle y cruza el bosque. Tiene cuatro checkpoints y cuatro variantes sobre el mismo recorrido: *clásica*, *pasarela* entre las copas, *colinas* y *salto tras salto*.
 
-#tecnico("Cámara Oblicua 78° y Reafirmación al Subir a la Moto")[
-  `Alpine_TrialsCamera` (`Device_CameraModes_Perspective_C` -> `gameplay_camera_fixed_angle_device`) está ajustada con `Yaw = -78°`, `Pitch = -12°`, `Distance = 1480 cm`, `Offset X = +380 cm` (visión anticipada), `Offset Z = -110 cm`, `HorizontalSpeed = 20`, `VerticalSpeed = 16` y `OcclusionTransparency = 0.15`. `SyncTrialsCameraForPlayer` la activa únicamente en pistas `AlpineTrials` y `ReassertTrialsCameraOnVehicleEnter` la reafirma automáticamente al montar en la moto.
+- *Salirse del camino*: hay un aviso y, si sigues fuera más de `2.2 s`, vuelves al último checkpoint con un fallo.
+- *Caer en un hueco o debajo de la pista*: vuelves a los `0.8 s`.
+- *Saltos*: el hueco empieza en la cresta de la rampa, para que la moto salga volando y no se meta bajo el aterrizaje.
+
+== `TRIALS ALPINO 2.5D` — Cámara Lateral y Precisión
+
+Es la etapa 3 de cada copa y también un modo propio. La moto avanza por un carril recto que se ve de lado, y lo que cuenta es no fallar. Sus *12 trazados* combinan estos obstáculos:
+
+- *Troncos de equilibrio*: estrechos, sobre huecos y sin quitamiedos.
+- *Looping de 360°*: hay que entrar con velocidad; no hay impulso automático. Superarlo da puntos, monedas y Nitro.
+- *Viga de acero*: `155 cm` de ancho, sin protección.
+- *Plataformas elevadoras* e *islas móviles*: espera el momento y sube.
+- *Balancines*: vuelcan cuando la moto pasa del centro.
+- *Troncos giratorios*: giran descentrados y empujan hacia un lado.
+
+El botón de trucos (#kbd("Click Der") / #kbd("L2")) mantenido en el suelo sirve de *freno de ayuda*.
+
+#nota-dev(titulo: "Cámara y looping")[
+  La cámara lateral la lleva la secuencia `Alpine_TrialsCamSequence` (`LS_TrialsSideCam`); `ForceStopTrialsSideCamera` la apaga al llegar a meta, reiniciar, cambiar de modo o volver a la portada. El looping usa `MakeShortestRotationBetween`, y el suelo de caída está fijo a `1150 cm`.
 ]
 
-El carril guiado recto (`Left = 0`, `BuildAlpineTrialsProfile` en `spline_math.verse` + `track_generator_component.verse`) introduce tres zonas exclusivas (`track_zone_type.BalanceLog`, `VerticalLoop`, `SteelBeam`) y `trials_loop_data`:
-1. *Sector 1 — Troncos Longitudinales de Equilibrio (`BalanceLog`)*: Tres troncos octogonales de pino (`135 cm` de corona + base cilíndrica rotada a 45°) suspendidos sobre huecos *sin quitamiedos*, exigiendo gas fino y alineación milimétrica.
-2. *Sector 2 — Looping Vertical Helicoidal de 360° (`VerticalLoop`)*: Construido con `36` losas alineadas por cuerda (`Radio = 680 cm`, separación lateral helicoidal `Left = -175 -> +175 cm`, raíles interiores de contención y pilares de granito) mediante `MakeShortestRotationBetween` con signo exacto. Al entrar en la recta de lanzamiento, `UpdateLoopBoostTracking` aplica un impulso automático de `1.78x` (`3.4 s`), recarga el Turbo Nitro al `100%` y dispara SFX de Nitro + Aura de Chispas naranja-dorada para completar la vuelta con momento centrípeto limpio.
-3. *Sector 3 — Escalinata Industrial y Viga I de Acero (`SteelBeam`)*: Escalones rítmicos de subida que culminan en una viga I metálica expuesta de `155 cm` (`MI_Arch_TrussMetal`, *sin quitamiedos*) seguida de un salto sobre el abismo.
-4. *Sector 4 — Rollers Técnicos y Salto a la Cima*: Ondulaciones pronunciadas de Trials ascendiendo al salto final, con suelo dinámico de caída (`ActiveCpPose.Up - 560 cm`) para reapariciones instantáneas sin esperas largas.
-
 === Puntuación de Ski Jumping (`UpdateSkiJumpTracking`)
-En `SKI JUMPING ALPINO`, despegar de cualquiera de las dos rampas gigantes activa el medidor de vuelo en el HUD (metros y tiempo en aire). Al aterrizar se evalúa el centrado lateral respecto a `CenterLeftCm`:
+En `SKI JUMPING ALPINO`, despegar de una rampa gigante activa el medidor de vuelo en el HUD (metros y tiempo en aire). Al aterrizar se evalúa el centrado lateral respecto a `CenterLeftCm`:
 - *¡ATERRIZAJE PERFECTO!* (`|LatOffset| <= 240 cm`): multiplicador `x1.5`.
 - *BUEN ATERRIZAJE* (`<= 480 cm`): multiplicador `x1.2`.
 - *ATERRIZAJE COMPENSADO*: multiplicador `x1.0`.
@@ -86,7 +102,7 @@ En `GRAND PRIX ALPINO`, `race_manager_component.verse` (`SyncGrandPrixRoad`) mue
   - *Shader `M_Alpine_ArchBanner`*: Usa `Step(0.5, Abs(VertexNormalWS.B))` para tapar las caras superior/inferior en color sólido; al cruzar cada checkpoint los LEDs y tapices del suelo cambian de azul (`MI_Alpine_Origin`) a esmeralda (`MI_Alpine_CheckpointCleared`) acompañados de chispas VFX y timbre SFX.
 ]
 
-Dado que `fort_vehicle` en UEFN no expone `SetVelocity` y conserva la inercia al teletransportar, cada checkpoint integra una zona plana recta de `~22 m` (`BankRad = 0`, `+10 m` de entrada y `+12 m` de salida) junto con una ráfaga de estabilización de 3–4 ticks (`RespawnHeightOffsetCm = 55.0`) y respaldo antibucle si ocurre una segunda caída en `< 3.0 s`.
+Cada checkpoint tiene una zona plana y recta de `~22 m`. Al reaparecer, la moto se recoloca una sola vez y sale a unos `35 km/h` (casi parada en la salida), en vez de conservar la velocidad de la caída. Si una moto pasa de `252 km/h` por un error de física, se cambia por otra en el último checkpoint, sin sumar fallo.
 
 == Mundo Alpino Vivo y `SM_Gorila_Kaiju` Dinámico en Meta
 
