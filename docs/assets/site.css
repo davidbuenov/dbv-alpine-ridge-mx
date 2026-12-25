@@ -45,6 +45,7 @@ section { padding-block: clamp(72px, 10vw, 128px); }
 .lead { max-width: 62ch; margin-top: 18px; color: var(--ice-dim); font-size: 1.15rem; text-wrap: pretty; }
 .skip { position: fixed; top: 8px; left: 8px; z-index: 99; padding: 10px 16px; background: var(--amber); color: var(--ink); font-weight: 700; transform: translateY(-200%); }
 .skip:focus { transform: none; }
+.skip:hover { color: var(--ink); }
 [hidden] { display: none !important; }
 
 /* Navegación */
