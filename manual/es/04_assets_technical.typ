@@ -8,12 +8,12 @@
 #tema(4, "Referencia Técnica: Módulos Verse, Dispositivos y Assets", estado: "Completado", modulos: ("Verse", "Scene Graph", "PBR", "Dispositivos", "Lore"))
 
 #objetivo[
-  Servir de referencia técnica de la *v0.3.0*: los siete módulos Verse, los datos guardados, los dispositivos Creative de `MotocrossAlpino`, las lecciones aprendidas con UEFN 44.10, los materiales y los assets.
+  Servir de referencia técnica de la *v0.4.0*: los diez módulos Verse, los datos guardados, los dispositivos Creative de `MotocrossAlpino`, las lecciones aprendidas con UEFN 44.10, los materiales y los assets.
 ]
 
 == Módulos Verse (`/UEFNBootcampVerseProject/AlpineMX/`)
 
-Los siete módulos compilan sin errores y cuelgan de la entidad `AlpineTrackGenerator`, en `(0, 0, 0)`:
+Los diez módulos compilan sin errores y cuelgan de la entidad `AlpineTrackGenerator`, en `(0, 0, 0)`:
 
 #tabla(
   (auto, 1fr),
@@ -24,7 +24,10 @@ Los siete módulos compilan sin errores y cuelgan de la entidad `AlpineTrackGene
   [`progression_state.verse`], [Datos guardados y reglas: monedas, mejoras, medallas, copas, récords por copa y modo, música, volumen, HUD, pilotos y trucos.],
   [`race_hud.verse`], [HUD de carrera con sus tres modos, avisos, tarjeta de victoria, resumen de copa y traducción de los textos.],
   [`garage_ui.verse`], [Menú en carrera con cinco pestañas: modo, copas, garaje, pilotos y récords.],
-  [`front_end_ui.verse`], [Portada, galerías de modos, copas y música, idioma, ayuda y créditos. Contiene `GameVersion`.],
+  [`front_end_ui.verse`], [Portada, galerías de modos, copas y música, bienvenida, ayuda y créditos. Contiene `GameVersion`.],
+  [`championship.verse`], [Puntos del campeonato multijugador, orden de la general y tarjeta de votación.],
+  [`standings_ui.verse`], [Tablas de resultados: general, podio de etapa y torre de posiciones.],
+  [`loc_text.verse`], [Todos los textos traducibles del juego.],
 )
 
 == Datos Guardados
@@ -39,7 +42,7 @@ UEFN admite *6 variables persistentes por isla* y el juego usa las seis:
   [`AlpineAudioPrefs`], [Música y efectos encendidos o apagados.],
   [`AlpineHudPrefs`], [Modo de HUD y volumen de música y efectos.],
   [`AlpineMusicPrefs`], [Canción elegida y canciones desbloqueadas.],
-  [`AlpineLanguagePrefs`], [Español o inglés.],
+  [`AlpineLanguagePrefs`], [Idioma elegido en versiones anteriores. Desde la v0.4.0 el idioma lo pone Fortnite, pero la variable se conserva por compatibilidad.],
 )
 
 #atencion[
@@ -51,7 +54,7 @@ UEFN admite *6 variables persistentes por isla* y el juego usa las seis:
 #tabla(
   (1.7fr, 2.8fr),
   [*Dispositivos*], [*Para qué sirven*],
-  [42 de audio], [8 canciones, la radio y 5 efectos, con una versión por volumen (`MIN`, `MED`, `MAX`).],
+  [Audio], [8 canciones, radio y 5 efectos (estos dos con un dispositivo por volumen), más 2 `audio_mixer_device` para la música.],
   [5 `vfx_spawner_device` y 3 auras], [Fuegos, confeti, chispas, polvo y nieve; auras de Nitro, nieve y truco.],
   [`Alpine_VehicleBooster` y `Alpine_SportJumpBooster`], [Placas de impulso que se mueven bajo la moto para el turbo y el salto.],
   [`input_trigger_device`], [Turbo, trucos, menú y HUD. Otros bloquean el inventario y el marcador nativos.],
@@ -70,7 +73,7 @@ UEFN admite *6 variables persistentes por isla* y el juego usa las seis:
   [*Tema*], [*Regla comprobada*],
   [Coordenadas], [LUF (`/Verse.org/SpatialMath`) para la lógica 3D; `/UnrealEngine.com/Temporary/SpatialMath` solo para la interfaz.],
   [Velocidad de la moto], [Una moto conducida ignora `movement_modulator_device`. El turbo funciona con una placa de impulso.],
-  [Volumen], [Verse no puede cambiarlo: hace falta un dispositivo por volumen.],
+  [Volumen], [Verse no cambia el volumen de un dispositivo de audio. Un `audio_mixer_device` lo baja por jugador, pero no llega al sonido de la radio de Fortnite.],
   [Sonidos por jugador], [`Can Be Heard By = Instigator Only` y sin espacialización.],
   [Looping], [`MakeShortestRotationBetween`; nunca `ArcCos` sin signo.],
   [Cambio de moto], [Bajar al piloto de la moto antigua antes de sentarlo en la nueva, un momento después.],

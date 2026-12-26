@@ -93,11 +93,11 @@ Cada uno de los 6 pilotos alpinos aparece como escaparate 3D interactivo `charac
   [`1`], [*Control*], [Ramirez (Combat)], [`-0.8 s` de penalización en reaparición por fallo (`ComputeEffectiveFallPenalty`).],
   [`2`], [*Hairpin*], [Cyrus (Combat)], [`+18%` velocidad de recarga pasiva del *Turbo Nitro* (`ComputeTurboRegenPerSec`).],
   [`3`], [*Jade Racer*], [Lena (Casual)], [`+15%` puntos en todas las *Acrobacias Aéreas* (`ComputeStuntScoreMultiplier`).],
-  [`4`], [*Overtaker*], [Robbie (Combat)], [`+6%` de velocidad en *Asfalto / Grand Prix* (todavía sin efecto en la v0.3.0).],
-  [`5`], [*Alpine Ace*], [Emmy (Casual)], [`+6%` de velocidad en *Nieve / Tierra* (piloto por defecto; todavía sin efecto en la v0.3.0).],
+  [`4`], [*Overtaker*], [Robbie (Combat)], [`+6%` de velocidad en *Asfalto / Grand Prix* (todavía sin efecto en la v0.4.0).],
+  [`5`], [*Alpine Ace*], [Emmy (Casual)], [`+6%` de velocidad en *Nieve / Tierra* (piloto por defecto; todavía sin efecto en la v0.4.0).],
 )
 
-#nota-dev(titulo: "Problema conocido en la v0.3.0")[
+#nota-dev(titulo: "Problema conocido en la v0.4.0")[
   Las ventajas de velocidad de *Overtaker* y *Alpine Ace* todavía no se notan sobre la moto: el juego ignora ese modificador mientras se conduce. Las de los otros cuatro pilotos sí funcionan.
 ]
 
@@ -106,6 +106,8 @@ Cada uno de los 6 pilotos alpinos aparece como escaparate 3D interactivo `charac
 #decision("Paridad Competitiva Automática en Multijugador", id: "D-07 / D-3.1")[
   Cuando `Playspace.GetPlayers().Length > 1`, `progression_state.verse` y `race_manager_component.verse` equilibran la carrera: el tope del Turbo Nitro baja a `90 km/h` para todos y los pilotos rezagados (`>= 8%` tras el líder) activan `REBUFO MULTI` (`+35%` de recarga de Nitro).
 ]
+
+Con dos o más jugadores, cada copa es un campeonato por puntos y la copa o el modo se deciden por votación (capítulo 5).
 
 El menú en carrera (`garage_ui.verse`) se abre con #kbd("B") (PC) o #kbd("Cruceta Abajo") (mando) y oculta el HUD mientras está abierto. Tiene cinco pestañas:
 + *`MODO`*: Jugar *Arcade Mix* (una copa de 9 etapas) o cualquiera de los 9 modos por separado, que siguen subiendo de nivel sin final.

@@ -11,12 +11,14 @@ using { /UnrealEngine.com/Temporary/UI }
 using { /Verse.org/Colors }
 using { /Verse.org/Simulation }
 
-# Localized message builders for Mode Selector, Garage UI & Dual Leaderboards.
-GarageMsg<localizes>(Text:string):message = "{Text}"
-BoardTimeRowMsg<localizes>(Rank:int, RiderAgent:agent, TimeStr:string, MedalStr:string, BikeStr:string):message =
-    "#{Rank}  {RiderAgent}  ·  {TimeStr} [{MedalStr}] ({BikeStr})"
-BoardStuntRowMsg<localizes>(Rank:int, RiderAgent:agent, ScorePts:int, RiderStr:string):message =
-    "#{Rank}  {RiderAgent}  ·  {ScorePts} PTS ({RiderStr})"
+# Rows of the dual leaderboards (all the other texts are in loc_text.verse).
+# Auto localization translates variable names such as {Rank} and breaks the row, but it keeps short ones such as {N1}.
+# N1 = rank, P1 = player, N2 = time, N3 = medal, N4 = bike.
+BoardTimeRowMsg<localizes>(N1:int, P1:agent, N2:string, N3:message, N4:string):message =
+    "#{N1}  {P1}  ·  {N2} [{N3}] ({N4})"
+# N1 = rank, P1 = player, N2 = points, N3 = rider.
+BoardStuntRowMsg<localizes>(N1:int, P1:agent, N2:int, N3:string):message =
+    "#{N1}  {P1}  ·  {N2} PTS ({N3})"
 
 # Decoupled callback contract between the interactive Mode/Garage UI and race_manager_component.
 garage_ui_delegate<public> := interface:
@@ -134,7 +136,7 @@ player_garage_modal<public> := class:
     var HudMode<public>:int = 1
     # Cup and mode of the records shown in RECORDS (see MakeRecordKeyBase), and their on-screen name.
     var RecordKeyBase<public>:int = MinRecordKey
-    var RecordScopeLabel<public>:string = "ARCADE MIX"
+    var RecordScopeLabel<public>:message = T_ArcadeMix
 
     # Opens or refreshes the modal with the latest profile, game mode & dual leaderboard snapshot.
     # Keeps a single root canvas alive while open so ui_input_mode.All never drops 1->0->1
@@ -151,7 +153,7 @@ player_garage_modal<public> := class:
         ActiveArchetypeIdx:int,
         ActivePackIdx:int,
         IsShuffleMode:logic,
-        ActivePackLabel:string
+        ActivePackLabel:message
     ):void =
         SafeTab := if (TabIdx < 0) { 0 } else if (TabIdx > 4) { 4 } else { TabIdx }
         SafeLv := if (BoardLevel < 1) { 1 } else { BoardLevel }
@@ -286,7 +288,7 @@ player_garage_modal<public> := class:
     # Uniform quiet button (identical height across all tabs, cards, and grids).
     # NavRow: 0 = tabs, 1..n = tab content from top to bottom, 100 = BACK TO THE RACE, 101 = footer shortcuts.
     # NavX: horizontal centre of the button (0 = left edge of the panel, 1 = right edge).
-    MakeQuietButton<private>(Label:string, ActionKind:int, ParamA:int, ParamB:int, NavRow:int, NavX:float):button =
+    MakeQuietButton<private>(Label:message, ActionKind:int, ParamA:int, ParamB:int, NavRow:int, NavX:float):button =
         Btn := MakeNavButton(
             Label, ActionKind, ParamA, ParamB, NavRow, NavX,
             MakeColorFromSRGB(0.20, 0.32, 0.48), MakeColorFromSRGB(0.97, 0.99, 1.0), 15.0, 32.0
@@ -296,14 +298,14 @@ player_garage_modal<public> := class:
         Btn
 
     # Single primary CTA button (used ONLY for the bottom "BACK TO THE RACE" action).
-    MakePrimaryCtaButton<private>(Label:string, ActionKind:int, ParamA:int, ParamB:int):button =
+    MakePrimaryCtaButton<private>(Label:message, ActionKind:int, ParamA:int, ParamB:int):button =
         MakeNavButton(
             Label, ActionKind, ParamA, ParamB, 100, 0.5,
             MakeColorFromSRGB(1.0, 0.92, 0.10), MakeColorFromSRGB(0.05, 0.05, 0.10), 20.0, 44.0
         )
 
     MakeNavButton<private>(
-        Label:string,
+        Label:message,
         ActionKind:int,
         ParamA:int,
         ParamB:int,
@@ -328,7 +330,7 @@ player_garage_modal<public> := class:
             DefaultDesiredSize := vector2{X := 40.0, Y := HeightPx}
         }
         LabelBlock := text_block{
-            DefaultText := GarageMsg(Label),
+            DefaultText := Label,
             DefaultTextColor := TextColor,
             DefaultTextSize := TextSize,
             DefaultJustification := text_justification.Center
@@ -480,8 +482,8 @@ player_garage_modal<public> := class:
     # the button seen next to it.
     MakeActionCard<private>(
         Btn:widget,
-        Desc:string,
-        Hint:string,
+        Desc:message,
+        Hint:?message,
         BgColor:color,
         BorderColor:color,
         AccentColor:color
@@ -490,7 +492,7 @@ player_garage_modal<public> := class:
             stack_box_slot{Widget := Btn, HorizontalAlignment := horizontal_alignment.Fill},
             stack_box_slot{
                 Widget := text_block{
-                    DefaultText := GarageMsg(Desc),
+                    DefaultText := Desc,
                     DefaultTextColor := MakeColorFromSRGB(0.72, 0.84, 0.95),
                     DefaultTextSize := 11.5,
                     DefaultJustification := text_justification.Left
@@ -499,11 +501,11 @@ player_garage_modal<public> := class:
                 Padding := margin{Left := 4.0, Top := 3.0}
             }
         }
-        if (Hint.Length > 0):
+        if (HintText := Hint?):
             set CardSlots += array{
                 stack_box_slot{
                     Widget := text_block{
-                        DefaultText := GarageMsg(Hint),
+                        DefaultText := HintText,
                         DefaultTextColor := MakeColorFromSRGB(1.0, 0.84, 0.32),
                         DefaultTextSize := 11.0,
                         DefaultJustification := text_justification.Left
@@ -637,7 +639,7 @@ player_garage_modal<public> := class:
         ActiveArchetypeIdx:int,
         ActivePackIdx:int,
         IsShuffleMode:logic,
-        ActivePackLabel:string
+        ActivePackLabel:message
     ):widget =
         L := Lang
         SectionLabel := if (TabIdx = 3):
@@ -649,7 +651,7 @@ player_garage_modal<public> := class:
         else if (TabIdx = 1):
             Tr(L, "PILOTOS ALPINOS", "ALPINE RIDERS")
         else:
-            Tr(L, "RÉCORDS · NIVEL {BoardLevel}", "RECORDS · LEVEL {BoardLevel}")
+            F_RecordsLevel(BoardLevel)
 
         # Header Left: Eyebrow brand + Crisp section heading
         HeaderLeft := stack_box{
@@ -657,7 +659,7 @@ player_garage_modal<public> := class:
             Slots := array{
                 stack_box_slot{
                     Widget := text_block{
-                        DefaultText := GarageMsg("DBV ALPINE RIDGE MX"),
+                        DefaultText := Raw("DBV ALPINE RIDGE MX"),
                         DefaultTextColor := MakeColorFromSRGB(0.42, 0.84, 1.0),
                         DefaultTextSize := 11.0,
                         DefaultJustification := text_justification.Left
@@ -666,7 +668,7 @@ player_garage_modal<public> := class:
                 },
                 stack_box_slot{
                     Widget := text_block{
-                        DefaultText := GarageMsg(SectionLabel),
+                        DefaultText := SectionLabel,
                         DefaultTextColor := MakeColorFromSRGB(0.97, 0.99, 1.0),
                         DefaultTextSize := 21.0,
                         DefaultJustification := text_justification.Left,
@@ -681,10 +683,6 @@ player_garage_modal<public> := class:
         }
 
         # Header Right: Gold Coin Pill + Clean status summary
-        ModeTag := if (IsArchetypeLocked?):
-            TranslateArchetypeName(Lang, GetArchetypeCatalogName(ActiveArchetypeIdx))
-        else:
-            "ARCADE MIX"
         CoinPill := overlay{
             Slots := array{
                 overlay_slot{
@@ -706,7 +704,7 @@ player_garage_modal<public> := class:
                 },
                 overlay_slot{
                     Widget := text_block{
-                        DefaultText := GarageMsg(Tr(L, "●  {Profile.Coins} MONEDAS", "●  {Profile.Coins} COINS")),
+                        DefaultText := F_CoinsDot(Profile.Coins),
                         DefaultTextColor := MakeColorFromSRGB(1.0, 0.86, 0.22),
                         DefaultTextSize := 16.0,
                         DefaultJustification := text_justification.Right
@@ -718,9 +716,7 @@ player_garage_modal<public> := class:
             }
         }
         StatusMeta := text_block{
-            DefaultText := GarageMsg(Tr(L,
-                "{Profile.TotalStagesCleared} ETAPAS  ·  {GetBikeDisplayName(Profile.SelectedBikeKind)}  ·  {GetRiderName(Profile.SelectedRiderIdx)}  ·  {ActivePackLabel}",
-                "{Profile.TotalStagesCleared} STAGES  ·  {GetBikeDisplayName(Profile.SelectedBikeKind)}  ·  {GetRiderName(Profile.SelectedRiderIdx)}  ·  {ActivePackLabel}")),
+            DefaultText := F_ProfileSummary(Profile.TotalStagesCleared, GetBikeDisplayName(Profile.SelectedBikeKind), GetRiderName(Profile.SelectedRiderIdx), ActivePackLabel),
             DefaultTextColor := MakeColorFromSRGB(0.62, 0.80, 0.94),
             DefaultTextSize := 11.5,
             DefaultJustification := text_justification.Right
@@ -820,10 +816,9 @@ player_garage_modal<public> := class:
         # Structured Footer: ONE primary CTA ("BACK TO THE RACE"), then a row with stage shortcuts + audio toggles.
         CpResetBtn := MakeQuietButton(Tr(L, "RECOLOCAR EN CP", "RESPAWN AT CP"), 7, 0, 0, 101, 0.125)
         StageResetBtn := MakeQuietButton(Tr(L, "REINICIAR ETAPA", "RESTART STAGE"), 8, 0, 0, 101, 0.375)
-        MusicVol := GetVolumeName(MusicOn, MusicLevel)
-        MusicLbl := Tr(L, "♪ MÚSICA: {MusicVol}", "♪ MUSIC: {MusicVol}")
-        SfxLbl := "SFX: {GetVolumeName(SfxOn, SfxLevel)}"
-        HudBtn := MakeQuietButton("HUD: {GetHudModeName(L, HudMode)}", 15, 0, 0, 101, 0.59)
+        MusicLbl := F_Music(GetVolumeName(MusicOn, MusicLevel))
+        SfxLbl := Raw("SFX: {GetVolumeName(SfxOn, SfxLevel)}")
+        HudBtn := MakeQuietButton(F_Hud(GetHudModeName(L, HudMode)), 15, 0, 0, 101, 0.59)
         MusicBtn := MakeQuietButton(MusicLbl, 13, 0, 0, 101, 0.76)
         SfxBtn := MakeQuietButton(SfxLbl, 14, 0, 0, 101, 0.92)
         OptionsRow := stack_box{
@@ -926,22 +921,20 @@ player_garage_modal<public> := class:
         ActiveArchetypeIdx:int,
         ActivePackIdx:int,
         IsShuffleMode:logic,
-        ActivePackLabel:string
+        ActivePackLabel:message
     ):widget =
         L := Lang
         IsArcadeActive := if (IsArchetypeLocked = false) { true } else { false }
         ArcadeBtnLabel := if (IsArcadeActive?) { Tr(L, "● ARCADE MIX  ·  ACTIVO", "● ARCADE MIX  ·  ACTIVE") } else { Tr(L, "ARCADE MIX  ·  JUGAR", "ARCADE MIX  ·  PLAY") }
         ArcadeBtn := MakeQuietButton(ArcadeBtnLabel, 5, 0, 0, 1, 0.5)
-        ArcadeDesc := Tr(L,
-            "Campeonato alpino (Nv 1–9) · Progresión oficial por los 9 estilos · Pack activo: {ActivePackLabel}",
-            "Alpine championship (Lv 1–9) · Official progression across all 9 styles · Active pack: {ActivePackLabel}")
+        ArcadeDesc := F_ArcadeDesc(ActivePackLabel)
         ArcadeBg := if (IsArcadeActive?) { MakeColorFromSRGB(0.09, 0.19, 0.32) } else { MakeColorFromSRGB(0.07, 0.13, 0.23) }
         ArcadeBorder := if (IsArcadeActive?) { MakeColorFromSRGB(0.95, 0.78, 0.20) } else { MakeColorFromSRGB(0.18, 0.32, 0.48) }
-        ArcadeCard := MakeActionCard(ArcadeBtn, ArcadeDesc, "", ArcadeBg, ArcadeBorder, MakeColorFromSRGB(1.0, 0.82, 0.18))
+        ArcadeCard := MakeActionCard(ArcadeBtn, ArcadeDesc, false,ArcadeBg, ArcadeBorder, MakeColorFromSRGB(1.0, 0.82, 0.18))
 
         # Clean section header + subtle shortcut to change Cups or shuffle layouts
         PickLabel := text_block{
-            DefaultText := GarageMsg(Tr(L, "MODOS DIRECTOS  ·  ELIGE UN ESTILO DE CIRCUITO", "DIRECT MODES  ·  PICK A TRACK STYLE")),
+            DefaultText := Tr(L, "MODOS DIRECTOS  ·  ELIGE UN ESTILO DE CIRCUITO", "DIRECT MODES  ·  PICK A TRACK STYLE"),
             DefaultTextColor := MakeColorFromSRGB(0.58, 0.78, 0.94),
             DefaultTextSize := 11.5,
             DefaultJustification := text_justification.Left
@@ -1010,9 +1003,9 @@ player_garage_modal<public> := class:
         ActiveArchetypeIdx:int
     ):widget =
         IsActive := if (IsArchetypeLocked? and ActiveArchetypeIdx = ArchIdx) { true } else { false }
-        NameStr := TranslateArchetypeName(Lang, GetArchetypeCatalogName(ArchIdx))
-        TagStr := TranslateArchetypeTag(Lang, GetArchetypeCatalogTag(ArchIdx))
-        BtnLabel := if (IsActive?) { "● {NameStr}" } else { NameStr }
+        ArchName := FindText(GetArchetypeCatalogName(ArchIdx))
+        ArchTag := FindText(GetArchetypeCatalogTag(ArchIdx))
+        BtnLabel := if (IsActive?) { MarkActive(ArchName) } else { ArchName }
         NavX := if (ArchIdx = 8) { 0.5 } else { GridX(ArchIdx) }
         PickBtn := MakeQuietButton(BtnLabel, 6, ArchIdx, 0, 3 + GridRow(ArchIdx), NavX)
 
@@ -1025,20 +1018,18 @@ player_garage_modal<public> := class:
             MakeColorFromSRGB(0.95, 0.78, 0.20)
         else:
             MakeColorFromSRGB(0.14, 0.24, 0.38)
-        MakeActionCard(PickBtn, TagStr, "", BgCol, BorderCol, AccentCol)
+        MakeActionCard(PickBtn, ArchTag, false,BgCol, BorderCol, AccentCol)
 
     # --- TAB 4: DEDICATED CUPS & TRACK PACKS + FREESTYLE NEW LAYOUTS ---
     BuildTrackPacksTab<private>(
         Profile:alpine_player_profile,
         ActivePackIdx:int,
         IsShuffleMode:logic,
-        ActivePackLabel:string
+        ActivePackLabel:message
     ):widget =
         L := Lang
         Intro := text_block{
-            DefaultText := GarageMsg(Tr(L,
-                "CADA COPA TRANSFORMA LOS CIRCUITOS DE LOS 9 MODOS AL INSTANTE (SE GUARDA PARA TUS PRÓXIMAS ETAPAS)",
-                "EACH CUP TRANSFORMS THE TRACKS ACROSS ALL 9 MODES INSTANTLY (SAVED FOR FUTURE STAGES)")),
+            DefaultText := U_EachCup,
             DefaultTextColor := MakeColorFromSRGB(0.62, 0.82, 0.96),
             DefaultTextSize := 11.5,
             DefaultJustification := text_justification.Left
@@ -1051,8 +1042,8 @@ player_garage_modal<public> := class:
         for (PIdx := 0..TrackPackCount - 1):
             IsUnlocked := IsTrackPackUnlocked(Profile, PIdx)
             IsSelected := if (IsShuffleMode = false and ActivePackIdx = PIdx) { true } else { false }
-            PackName := GetTrackPackName(L, PIdx)
-            PackDesc := GetTrackPackDesc(L, PIdx)
+            PackName := GetTrackPackName(PIdx)
+            PackDesc := GetTrackPackDesc(PIdx)
             PackCost := GetTrackPackCost(PIdx)
             Missing := PackCost - Profile.Coins
             CanAfford := if (Profile.Coins >= PackCost) { true } else { false }
@@ -1062,18 +1053,18 @@ player_garage_modal<public> := class:
             else if (IsUnlocked?):
                 Tr(L, "DESBLOQUEADA", "UNLOCKED")
             else:
-                Tr(L, "BLOQUEADA  ·  {PackCost} MON", "LOCKED  ·  {PackCost} COINS")
+                F_LockedCost(PackCost)
 
             BtnLabel := if (IsSelected?):
                 Tr(L, "ACTIVA", "ACTIVE")
             else if (IsUnlocked?):
                 Tr(L, "USAR", "USE")
             else if (CanAfford?):
-                Tr(L, "COMPRAR · {PackCost}", "UNLOCK · {PackCost}")
+                F_UnlockCost(PackCost)
             else:
-                Tr(L, "FALTAN {Missing}", "NEED {Missing}")
+                F_Need(Missing)
 
-            ActBtn := MakeQuietButton("{PackName}  ·  {BtnLabel}", 11, PIdx, 0, 1 + PIdx, 0.5)
+            ActBtn := MakeQuietButton(JoinDot(PackName, BtnLabel), 11, PIdx, 0, 1 + PIdx, 0.5)
             AccentCol := GetTrackPackAccentColor(PIdx)
 
             BgCol := if (IsSelected?):
@@ -1088,12 +1079,13 @@ player_garage_modal<public> := class:
             else:
                 MakeColorFromSRGB(0.14, 0.24, 0.38)
 
-            UnlockHint := if (IsUnlocked?) { "" } else { GetTrackPackUnlockHint(L, PIdx, Profile.TotalStagesCleared) }
-            Card := MakeActionCard(ActBtn, "{StatusTag}  ·  {PackDesc}", UnlockHint, BgCol, BorderCol, AccentCol)
+            HowToUnlock := GetTrackPackUnlockHint(PIdx, Profile.TotalStagesCleared)
+            UnlockHint:?message = if (IsUnlocked?) { false } else { option{HowToUnlock} }
+            Card := MakeActionCard(ActBtn, JoinDot(StatusTag, PackDesc), UnlockHint, BgCol, BorderCol, AccentCol)
             set PackRows += array{stack_box_slot{Widget := Card, HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 8.0}}}
 
         ShuffleTitle := if (IsShuffleMode?):
-            Tr(L, "CIRCUITO LIBRE  ·  ● {ActivePackLabel}", "FREESTYLE  ·  ● {ActivePackLabel}")
+            F_FreestyleActive(ActivePackLabel)
         else:
             Tr(L, "CIRCUITO LIBRE (ALEATORIO)  ·  GRATIS", "FREESTYLE SHUFFLE  ·  FREE")
         ShuffleDesc := Tr(L,
@@ -1104,7 +1096,7 @@ player_garage_modal<public> := class:
         ShuffleCard := MakeActionCard(
             ShuffleBtn,
             ShuffleTitle,
-            ShuffleDesc,
+            option{ShuffleDesc},
             MakeColorFromSRGB(0.12, 0.10, 0.04),
             ShuffleBorder,
             MakeColorFromSRGB(1.0, 0.82, 0.18)
@@ -1128,7 +1120,7 @@ player_garage_modal<public> := class:
             0
         )
         Row1 := BuildUpgradeRow(
-            "TURBO NITRO",
+            Raw("TURBO NITRO"),
             Tr(L, "Más potencia, duración (2.2s → 3.4s) y recarga rápida", "More power, duration (2.2s → 3.4s) and faster recharge"),
             Profile.TurboLevel,
             GetUpgradeCost(1, Profile.TurboLevel),
@@ -1155,11 +1147,11 @@ player_garage_modal<public> := class:
         # Two symmetric Bike Fleet cards side by side (50% / 50%)
         IsDirtActive := if (Profile.SelectedBikeKind = 0) { true } else { false }
         DirtBtnLabel := if (IsDirtActive?) { Tr(L, "ACTIVA", "ACTIVE") } else { Tr(L, "USAR", "USE") }
-        DirtBtn := MakeQuietButton("DIRT BIKE  ·  {DirtBtnLabel}", 2, 0, 0, 5, 0.25)
+        DirtBtn := MakeQuietButton(JoinDot(Raw("DIRT BIKE"), DirtBtnLabel), 2, 0, 0, 5, 0.25)
         DirtCard := MakeActionCard(
             DirtBtn,
             Tr(L, "Ideal para Off-Road, nieve y Trials 2.5D", "Best for Off-Road, snow and Trials 2.5D"),
-            "",
+            false,
             if (IsDirtActive?) { MakeColorFromSRGB(0.10, 0.21, 0.34) } else { MakeColorFromSRGB(0.06, 0.11, 0.20) },
             if (IsDirtActive?) { MakeColorFromSRGB(0.95, 0.78, 0.20) } else { MakeColorFromSRGB(0.14, 0.24, 0.38) },
             MakeColorFromSRGB(0.88, 0.56, 0.14)
@@ -1170,14 +1162,10 @@ player_garage_modal<public> := class:
         SportBtnLabel := if (Profile.SportBikeUnlocked?):
             if (IsSportActive?) { Tr(L, "ACTIVA", "ACTIVE") } else { Tr(L, "USAR", "USE") }
         else if (SportMissing > 0):
-            Tr(L, "FALTAN {SportMissing}", "NEED {SportMissing}")
+            F_Need(SportMissing)
         else:
-            Tr(L, "COMPRAR · {SportBikeUnlockCost}", "UNLOCK · {SportBikeUnlockCost}")
-        SportBtn := MakeQuietButton("SPORT BIKE  ·  {SportBtnLabel}", 2, 1, 0, 5, 0.75)
-        SportPrice := if (Profile.SportBikeUnlocked?):
-            ""
-        else:
-            Tr(L, "{SportBikeUnlockCost} MON  ·  ", "{SportBikeUnlockCost} COINS  ·  ")
+            F_UnlockCost(SportBikeUnlockCost)
+        SportBtn := MakeQuietButton(JoinDot(Raw("SPORT BIKE"), SportBtnLabel), 2, 1, 0, 5, 0.75)
         SportBorder := if (IsSportActive?):
             MakeColorFromSRGB(0.95, 0.78, 0.20)
         else if (Profile.SportBikeUnlocked = false and Profile.Coins >= SportBikeUnlockCost):
@@ -1187,8 +1175,8 @@ player_garage_modal<public> := class:
         SportDesc := Tr(L, "Velocidad extrema en Asfalto y Grand Prix", "Extreme speed on Asphalt and Grand Prix")
         SportCard := MakeActionCard(
             SportBtn,
-            "{SportPrice}{SportDesc}",
-            "",
+            if (Profile.SportBikeUnlocked?) { SportDesc } else { F_SportPrice(SportBikeUnlockCost, SportDesc) },
+            false,
             if (IsSportActive?) { MakeColorFromSRGB(0.10, 0.21, 0.34) } else { MakeColorFromSRGB(0.06, 0.11, 0.20) },
             SportBorder,
             MakeColorFromSRGB(0.92, 0.22, 0.28)
@@ -1215,9 +1203,7 @@ player_garage_modal<public> := class:
 
         # Compact economy tip strip
         EarnBody := text_block{
-            DefaultText := GarageMsg(Tr(L,
-                "MONEDAS:  Checkpoint +40  ·  Trucos +30..150  ·  Medalla: Bronce +20 / Plata +45 / Oro +80 / Platino +120",
-                "COINS:  Checkpoint +40  ·  Tricks +30..150  ·  Medal: Bronze +20 / Silver +45 / Gold +80 / Platinum +120")),
+            DefaultText := U_CoinRules,
             DefaultTextColor := MakeColorFromSRGB(0.96, 0.88, 0.56),
             DefaultTextSize := 11.5,
             DefaultJustification := text_justification.Left
@@ -1227,7 +1213,7 @@ player_garage_modal<public> := class:
         else:
             Tr(L, "Consejo: menos fallos = mejor medalla = muchas más monedas.", "Tip: fewer faults = better medal = many more coins.")
         GuardText := text_block{
-            DefaultText := GarageMsg(GuardNote),
+            DefaultText := GuardNote,
             DefaultTextColor := MakeColorFromSRGB(0.56, 0.86, 0.70),
             DefaultTextSize := 11.0,
             DefaultJustification := text_justification.Left
@@ -1260,8 +1246,8 @@ player_garage_modal<public> := class:
         }
 
     BuildUpgradeRow<private>(
-        Title:string,
-        Desc:string,
+        Title:message,
+        Desc:message,
         CurLv:int,
         Cost:int,
         Coins:int,
@@ -1274,10 +1260,10 @@ player_garage_modal<public> := class:
         BtnLabel := if (IsMax?):
             Tr(L, "MÁX", "MAX")
         else if (Missing > 0):
-            Tr(L, "FALTAN {Missing}", "NEED {Missing}")
+            F_Need(Missing)
         else:
-            Tr(L, "MEJORAR · {Cost}", "UPGRADE · {Cost}")
-        ActBtn := MakeQuietButton("{Title}  ·  {BtnLabel}", 1, StatKind, 0, 1 + StatKind, 0.5)
+            F_UpgradeCost(Cost)
+        ActBtn := MakeQuietButton(JoinDot(Title, BtnLabel), 1, StatKind, 0, 1 + StatKind, 0.5)
         if (StatKind = NextFocusUpgradeIdx):
             set PendingFocusWidget = option{ActBtn}
         Pips := if (CurLv >= 3) { "●●●" } else if (CurLv = 2) { "●●○" } else if (CurLv = 1) { "●○○" } else { "○○○" }
@@ -1294,15 +1280,13 @@ player_garage_modal<public> := class:
             MakeColorFromSRGB(0.20, 0.50, 0.72)
         else:
             MakeColorFromSRGB(0.14, 0.24, 0.38)
-        MakeActionCard(ActBtn, "{Pips}  ({CurLv}/3)  ·  {Desc}", "", MakeColorFromSRGB(0.06, 0.11, 0.20), BorderCol, AccentCol)
+        MakeActionCard(ActBtn, F_UpgradeLine(Pips, CurLv, Desc), false,MakeColorFromSRGB(0.06, 0.11, 0.20), BorderCol, AccentCol)
 
     # --- TAB 1: CURATED 6-RIDER ALPINE ROSTER (SYMMETRIC 2x3 GRID) ---
     BuildRidersTab<private>(Profile:alpine_player_profile):widget =
         L := Lang
         Intro := text_block{
-            DefaultText := GarageMsg(Tr(L,
-                "ELIGE TU PILOTO (CAMBIA PERSONAJE Y ESPECIALIDAD AL INSTANTE · TAMBIÉN EN EL PADDOCK)",
-                "PICK YOUR RIDER (SWAPS CHARACTER & SPECIALTY INSTANTLY · ALSO AVAILABLE IN THE PADDOCK)")),
+            DefaultText := U_PickRider,
             DefaultTextColor := MakeColorFromSRGB(0.62, 0.82, 0.96),
             DefaultTextSize := 11.5,
             DefaultJustification := text_justification.Left
@@ -1321,7 +1305,7 @@ player_garage_modal<public> := class:
         UniformCard := MakeActionCard(
             UniformBtn,
             UniformStatus,
-            "",
+            false,
             MakeColorFromSRGB(0.07, 0.13, 0.22),
             MakeColorFromSRGB(0.18, 0.34, 0.50),
             MakeColorFromSRGB(0.28, 0.82, 0.98)
@@ -1361,22 +1345,20 @@ player_garage_modal<public> := class:
         }
 
     BuildRiderCard<private>(Idx:int, Profile:alpine_player_profile):widget =
-        RName := GetRiderName(Idx)
-        RSpec := if (Lang = 1) { GetRiderSpecialtyEn(Idx) } else { GetRiderSpecialty(Idx) }
+        RName := Raw(GetRiderName(Idx))
+        RSpec := GetRiderSpecialty(Idx)
         IsSelected := if (Profile.SelectedRiderIdx = Idx) { true } else { false }
-        BtnLabel := if (IsSelected?) { "● {RName}" } else { RName }
+        BtnLabel := if (IsSelected?) { MarkActive(RName) } else { RName }
         RowBtn := MakeQuietButton(BtnLabel, 3, Idx, 0, 1 + GridRow(Idx), GridX(Idx))
 
         AccentCol := GetRiderAccentColor(Idx)
         BgCol := if (IsSelected?) { MakeColorFromSRGB(0.10, 0.21, 0.34) } else { MakeColorFromSRGB(0.06, 0.11, 0.20) }
         BorderCol := if (IsSelected?) { MakeColorFromSRGB(0.95, 0.78, 0.20) } else { MakeColorFromSRGB(0.14, 0.24, 0.38) }
 
-        MakeActionCard(RowBtn, RSpec, "", BgCol, BorderCol, AccentCol)
+        MakeActionCard(RowBtn, RSpec, false,BgCol, BorderCol, AccentCol)
 
     # --- TAB 2: DUAL PER-LEVEL LEADERBOARDS + PERSONAL BESTS & MEDALS SUMMARY ---
     BuildPersonalRecordsSummary<private>(Profile:alpine_player_profile):widget =
-        L := Lang
-        Lv := Tr(L, "NV", "LV")
         var PlatCnt:int = 0
         var GoldCnt:int = 0
         var SilvCnt:int = 0
@@ -1392,14 +1374,12 @@ player_garage_modal<public> := class:
             else if (Rec.BestMedalTier = 1):
                 set BrzCnt += 1
 
-        SummaryHead := Tr(L,
-            "RESUMEN DE TUS MARCAS Y MEDALLAS   ·   {Profile.TotalStagesCleared} ETAPAS   ·   {PlatCnt} PLA · {GoldCnt} ORO · {SilvCnt} PLT · {BrzCnt} BRZ",
-            "YOUR BEST TIMES & MEDALS SUMMARY   ·   {Profile.TotalStagesCleared} STAGES   ·   {PlatCnt} PLA · {GoldCnt} GLD · {SilvCnt} SLV · {BrzCnt} BRZ")
+        SummaryHead := F_MedalSummary(Profile.TotalStagesCleared, PlatCnt, GoldCnt, SilvCnt, BrzCnt)
 
         var SummarySlots:[]stack_box_slot = array{
             stack_box_slot{
                 Widget := text_block{
-                    DefaultText := GarageMsg(SummaryHead),
+                    DefaultText := SummaryHead,
                     DefaultTextColor := MakeColorFromSRGB(1.0, 0.88, 0.30),
                     DefaultTextSize := 15.0,
                     DefaultJustification := text_justification.Left
@@ -1409,7 +1389,7 @@ player_garage_modal<public> := class:
             },
             stack_box_slot{
                 Widget := text_block{
-                    DefaultText := GarageMsg(Tr(L, "MARCAS DE:  {RecordScopeLabel}", "RECORDS OF:  {RecordScopeLabel}")),
+                    DefaultText := F_RecordsOf(RecordScopeLabel),
                     DefaultTextColor := MakeColorFromSRGB(0.42, 0.84, 1.0),
                     DefaultTextSize := 13.0,
                     DefaultJustification := text_justification.Left
@@ -1423,9 +1403,7 @@ player_garage_modal<public> := class:
             set SummarySlots += array{
                 stack_box_slot{
                     Widget := text_block{
-                        DefaultText := GarageMsg(Tr(L,
-                            "Aún no tienes marcas en este modo y copa. ¡Completa una etapa para guardar tu mejor tiempo y medalla!",
-                            "No records in this mode and cup yet. Clear a stage to save your best time and medal!")),
+                        DefaultText := U_NoRecords,
                         DefaultTextColor := MakeColorFromSRGB(0.76, 0.88, 0.98),
                         DefaultTextSize := 14.0,
                         DefaultJustification := text_justification.Left
@@ -1434,20 +1412,20 @@ player_garage_modal<public> := class:
                 }
             }
         else:
-            var CurLine:string = ""
+            var CurLine:message = Raw("")
             var ItemsInLine:int = 0
             var LineCount:int = 0
             for (LvNum := 1..20):
                 if (Rec := FindLevelRecord(Profile, RecordKeyBase + LvNum)?):
-                    EntryTxt := "{Lv} {LvNum}: {FormatRaceTime(Rec.BestTimeSec)} [{GetMedalTag(Rec.BestMedalTier)}]"
-                    set CurLine = if (ItemsInLine = 0) { EntryTxt } else { "{CurLine}   ·   {EntryTxt}" }
+                    EntryTxt := F_LevelEntry(LvNum, FormatRaceTime(Rec.BestTimeSec), GetMedalTag(Rec.BestMedalTier))
+                    set CurLine = if (ItemsInLine = 0) { EntryTxt } else { F_ThreeEntries(CurLine, EntryTxt) }
                     set ItemsInLine += 1
                     if (ItemsInLine >= 3):
                         if (LineCount < 4):
                             set SummarySlots += array{
                                 stack_box_slot{
                                     Widget := text_block{
-                                        DefaultText := GarageMsg(CurLine),
+                                        DefaultText := CurLine,
                                         DefaultTextColor := MakeColorFromSRGB(0.94, 0.98, 1.0),
                                         DefaultTextSize := 14.5,
                                         DefaultJustification := text_justification.Left
@@ -1457,13 +1435,13 @@ player_garage_modal<public> := class:
                                 }
                             }
                             set LineCount += 1
-                        set CurLine = ""
+                        set CurLine = Raw("")
                         set ItemsInLine = 0
             if (ItemsInLine > 0 and LineCount < 4):
                 set SummarySlots += array{
                     stack_box_slot{
                         Widget := text_block{
-                            DefaultText := GarageMsg(CurLine),
+                            DefaultText := CurLine,
                             DefaultTextColor := MakeColorFromSRGB(0.94, 0.98, 1.0),
                             DefaultTextSize := 14.5,
                             DefaultJustification := text_justification.Left
@@ -1490,9 +1468,8 @@ player_garage_modal<public> := class:
     ):widget =
         PrevLv := if (BoardLevel > 1) { BoardLevel - 1 } else { 1 }
         NextLv := BoardLevel + 1
-        Lv := Tr(Lang, "NV", "LV")
-        PrevBtn := MakeQuietButton("< {Lv} {PrevLv}", 0, 2, PrevLv, 1, 0.25)
-        NextBtn := MakeQuietButton("{Lv} {NextLv} >", 0, 2, NextLv, 1, 0.75)
+        PrevBtn := MakeQuietButton(F_PrevLevel(PrevLv), 0, 2, PrevLv, 1, 0.25)
+        NextBtn := MakeQuietButton(F_NextLevel(NextLv), 0, 2, NextLv, 1, 0.75)
         if (FocusKind = 20):
             set PendingFocusWidget = option{NextBtn}
         else if (FocusKind = 21):
@@ -1501,11 +1478,9 @@ player_garage_modal<public> := class:
         SummaryCard := BuildPersonalRecordsSummary(Profile)
 
         PersonalNote := if (Rec := FindLevelRecord(Profile, RecordKeyBase + BoardLevel)?):
-            Tr(Lang,
-                "TU MARCA NV {BoardLevel}:  {FormatRaceTime(Rec.BestTimeSec)}  ·  ★ {GetMedalNameLoc(Lang, Rec.BestMedalTier)}  ·  {Rec.BestStuntScore} PTS",
-                "YOUR BEST LV {BoardLevel}:  {FormatRaceTime(Rec.BestTimeSec)}  ·  ★ {GetMedalNameLoc(Lang, Rec.BestMedalTier)}  ·  {Rec.BestStuntScore} PTS")
+            F_YourBest(BoardLevel, FormatRaceTime(Rec.BestTimeSec), GetMedalName(Rec.BestMedalTier), Rec.BestStuntScore)
         else:
-            Tr(Lang, "Sin marca en NV {BoardLevel} — ¡cruza la Meta para ganar tu Medalla!", "No record on LV {BoardLevel} yet — cross the Finish to earn your Medal!")
+            F_NoRecordLevel(BoardLevel)
 
         HeaderBar := WrapAccentCard(
             stack_box{
@@ -1514,7 +1489,7 @@ player_garage_modal<public> := class:
                     stack_box_slot{Widget := MakeHalfRow(PrevBtn, NextBtn), HorizontalAlignment := horizontal_alignment.Fill, Padding := margin{Bottom := 6.0}},
                     stack_box_slot{
                         Widget := text_block{
-                            DefaultText := GarageMsg(PersonalNote),
+                            DefaultText := PersonalNote,
                             DefaultTextColor := MakeColorFromSRGB(1.0, 0.88, 0.30),
                             DefaultTextSize := 14.5,
                             DefaultJustification := text_justification.Left
@@ -1533,7 +1508,7 @@ player_garage_modal<public> := class:
         var TimeSlots:[]stack_box_slot = array{
             stack_box_slot{
                 Widget := text_block{
-                    DefaultText := GarageMsg(Tr(Lang, "MEJORES TIEMPOS Y MEDALLAS · NV {BoardLevel}", "BEST TIMES & MEDALS · LV {BoardLevel}")),
+                    DefaultText := F_BestTimes(BoardLevel),
                     DefaultTextColor := MakeColorFromSRGB(0.38, 0.90, 1.0),
                     DefaultTextSize := 15.0,
                     DefaultJustification := text_justification.Left
@@ -1546,7 +1521,7 @@ player_garage_modal<public> := class:
             set TimeSlots += array{
                 stack_box_slot{
                     Widget := text_block{
-                        DefaultText := GarageMsg(Tr(Lang, "Sin registros aún en Nivel {BoardLevel}.", "No records yet on Level {BoardLevel}.")),
+                        DefaultText := F_NoRecordsYet(BoardLevel),
                         DefaultTextColor := MakeColorFromSRGB(0.62, 0.74, 0.86),
                         DefaultTextSize := 14.0,
                         DefaultJustification := text_justification.Left
@@ -1584,7 +1559,7 @@ player_garage_modal<public> := class:
         var StuntSlots:[]stack_box_slot = array{
             stack_box_slot{
                 Widget := text_block{
-                    DefaultText := GarageMsg(Tr(Lang, "MÁX. ACROBACIAS Y SALTOS · NV {BoardLevel}", "TOP STUNTS & JUMPS · LV {BoardLevel}")),
+                    DefaultText := F_TopStunts(BoardLevel),
                     DefaultTextColor := MakeColorFromSRGB(1.0, 0.80, 0.22),
                     DefaultTextSize := 15.0,
                     DefaultJustification := text_justification.Left
@@ -1597,7 +1572,7 @@ player_garage_modal<public> := class:
             set StuntSlots += array{
                 stack_box_slot{
                     Widget := text_block{
-                        DefaultText := GarageMsg(Tr(Lang, "Sin acrobacias aún en Nivel {BoardLevel}.", "No stunts yet on Level {BoardLevel}.")),
+                        DefaultText := F_NoStuntsYet(BoardLevel),
                         DefaultTextColor := MakeColorFromSRGB(0.62, 0.74, 0.86),
                         DefaultTextSize := 14.0,
                         DefaultJustification := text_justification.Left

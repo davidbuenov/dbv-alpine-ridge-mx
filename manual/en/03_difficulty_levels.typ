@@ -52,8 +52,8 @@ The *music* and *SFX* buttons, on the title screen and in the in-race menu, go t
   [Rider], [Orange sparks with Nitro, a frosty glow on snow and a gold flash when you earn something.],
 )
 
-#nota-dev(titulo: "One device per volume")[
-  Verse cannot change the volume of an audio device, so each sound has three, one per volume: 8 songs, the radio and 5 effects add up to *42 audio devices*. The original ones are `MED`, and the copies end in `_MIN` and `_MAX`. `race_manager_component.verse` picks the one each player hears. The 5 `vfx_spawner_device`s and the 3 auras are still in `Gameplay/Phase4`.
+#nota-dev(titulo: "Volume per player")[
+  Music volume comes from two `audio_mixer_device`s (`MIN` and `MED`): `race_manager_component.verse` registers each player in them, and `MAX` uses none. The radio and the effects have one device per volume (the copies end in `_MIN` and `_MAX`): 8 songs, 3 radio and 15 effect devices. The 5 `vfx_spawner_device`s and the 3 auras are still in `Gameplay/Phase4`.
 ]
 
 == How Difficulty Grows

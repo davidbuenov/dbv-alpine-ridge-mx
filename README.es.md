@@ -15,12 +15,13 @@ Motocross alpino para Fortnite, de uno a cuatro jugadores, hecho con **UEFN y Ve
 - 9 estilos de etapa, desde Ski Jumping hasta Trials Alpino 2.5D con cámara lateral y el Bosque Alpino, y Arcade Mix, que los encadena todos.
 - 4 copas que cambian los trazados de cada estilo y un modo Freestyle sin fin.
 - Nitro recargable, cinco trucos aéreos que se encadenan, mejoras para la moto y seis pilotos con ventajas propias.
+- En multijugador, cada copa es un campeonato por puntos con clasificación general, y la copa o el modo se eligen por votación.
 - Medallas, récords personales y progreso guardado entre sesiones.
-- Banda sonora original de ocho temas. Se juega en español y en inglés.
+- Banda sonora original de ocho temas. Se juega en 18 idiomas, según el de tu Fortnite (traducciones hechas con ayuda de IA, sin revisión de hablantes nativos).
 
 ## El código
 
-Los siete archivos Verse están en [`verse/AlpineMX`](verse/AlpineMX):
+Los diez archivos Verse del juego están en [`verse/AlpineMX`](verse/AlpineMX):
 
 | Archivo | Qué hace |
 | --- | --- |
@@ -30,7 +31,12 @@ Los siete archivos Verse están en [`verse/AlpineMX`](verse/AlpineMX):
 | [`progression_state.verse`](verse/AlpineMX/progression_state.verse) | Monedas, mejoras, pilotos, copas y medallas persistentes |
 | [`race_hud.verse`](verse/AlpineMX/race_hud.verse) | HUD en directo, avisos del copiloto y tarjeta de victoria |
 | [`garage_ui.verse`](verse/AlpineMX/garage_ui.verse) | Menú en carrera |
-| [`front_end_ui.verse`](verse/AlpineMX/front_end_ui.verse) | Portada, galerías, créditos y cambio de idioma |
+| [`front_end_ui.verse`](verse/AlpineMX/front_end_ui.verse) | Portada, pantalla de bienvenida, galerías y créditos |
+| [`championship.verse`](verse/AlpineMX/championship.verse) | Campeonato multijugador: puntos por etapa, general y tarjeta de votación |
+| [`standings_ui.verse`](verse/AlpineMX/standings_ui.verse) | Tabla general y torre de tiempos en directo |
+| [`loc_text.verse`](verse/AlpineMX/loc_text.verse) | Textos traducibles, con el inglés como origen |
+
+También está [`zz_welcome_test.verse`](verse/AlpineMX/zz_welcome_test.verse), un interruptor de pruebas de la pantalla de bienvenida, que está desactivado.
 
 Un buen punto de partida es `GenerateAlpineTrackWithMode`, en `spline_math.verse`.
 

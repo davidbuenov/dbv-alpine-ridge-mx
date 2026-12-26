@@ -29,6 +29,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; scroll-padding-top: 84px; background: var(--navy-950); scrollbar-color: var(--navy-700) var(--navy-950); }
 body { font: 400 1.0625rem/1.6 Barlow, sans-serif; color: var(--snow); background: var(--navy-950); overflow-x: hidden; }
+p, li, td, figcaption { text-wrap: pretty; }
 img { display: block; max-width: 100%; height: auto; }
 a { color: var(--ice); text-underline-offset: .2em; text-decoration-thickness: 1px; }
 a:hover { color: #fff; }
@@ -75,7 +76,7 @@ section { padding-block: clamp(72px, 10vw, 128px); }
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(7, 13, 34, .9) 0%, rgba(7, 13, 34, .72) 36%, rgba(7, 13, 34, 0) 64%); }
 .hero .wrap { width: 100%; padding-block: 56px 130px; }
 .hero-copy { max-width: 520px; }
-.hero .hero-eyebrow { margin: 0 0 14px; color: var(--amber-hi); font-size: .85rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.hero .hero-meta { margin-top: 18px; color: var(--amber-hi); font-size: .85rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .badge-version { display: inline-block; margin-right: 6px; padding: 2px 9px; border: 1px solid rgba(255, 176, 32, .4); border-radius: 20px; background: rgba(255, 176, 32, .14); text-transform: none; }
 .hero-logo { width: min(400px, 88%); margin-bottom: 26px; }
 .hero h1 { font-size: clamp(1.6rem, 3.1vw, 2.3rem); line-height: 1.15; }
@@ -94,6 +95,24 @@ section { padding-block: clamp(72px, 10vw, 128px); }
 .play { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 30px 16px 24px; border-radius: 12px; background: var(--amber); color: var(--ink); font: 700 1.2rem Kanit, sans-serif; box-shadow: 0 14px 34px rgba(7, 13, 34, .5); }
 .play svg { width: 26px; height: 26px; }
 .note { margin-top: 14px; color: var(--ice-dim); }
+
+/* Novedades: el campeonato manda, con su tabla de puntos */
+#news { padding-bottom: 0; }
+.news { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(32px, 6vw, 80px); margin-top: 44px; align-items: start; }
+.news h3 { margin-bottom: 8px; }
+.champ { padding: clamp(22px, 3.5vw, 40px); border-radius: 16px; background: var(--navy-900); }
+.champ h3 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
+.champ p { max-width: 52ch; color: #dfeaff; }
+.points { margin-top: 28px; table-layout: fixed; text-align: center; }
+.points caption { text-align: left; font-weight: 700; margin-bottom: 8px; }
+.points th, .points td { padding: 10px 4px; text-align: center; vertical-align: bottom; }
+.points th { font-size: .95rem; line-height: 1.25; }
+.points td { border: 0; font: 700 clamp(1.7rem, 4.5vw, 3rem)/1.2 Kanit, sans-serif; color: var(--snow); }
+.points td:first-child { color: var(--amber-hi); }
+.news ul { list-style: none; }
+.news li { padding-block: 22px; border-bottom: 1px solid var(--navy-800); }
+.news li:first-child { padding-top: 0; }
+.news li p { color: var(--ice-dim); }
 
 /* Modos */
 .modes { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; margin-top: 40px; align-items: stretch; }
@@ -177,6 +196,7 @@ dialog button { min-height: 44px; padding: 6px 18px; border: 2px solid var(--lin
 /* Código y manual */
 .code { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 5vw, 64px); margin-top: 44px; align-items: start; }
 .files { list-style: none; }
+.code > div { position: sticky; top: 92px; }
 .files li { padding: 13px 0; border-bottom: 1px solid var(--navy-800); }
 .files a { font-weight: 700; overflow-wrap: anywhere; }
 .files span { display: block; color: var(--ice-dim); }
@@ -195,12 +215,20 @@ footer ul { list-style: none; columns: 2; column-gap: 48px; }
 footer li { padding-block: 4px; }
 footer small { display: block; margin-top: 36px; font-size: .95rem; max-width: 90ch; }
 
+/* Anchos intermedios: el texto llega a la zona clara del cielo */
+@media (min-width: 681px) and (max-width: 1100px) {
+  .hero::before { background: linear-gradient(90deg, rgba(7, 13, 34, .92) 0%, rgba(7, 13, 34, .84) 56%, rgba(7, 13, 34, .2) 92%); }
+}
 @media (max-width: 960px) {
-  .nav nav { display: none; }
+  html { scroll-padding-top: 124px; }
+  .nav .wrap { flex-wrap: wrap; row-gap: 0; }
+  .nav nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .nav nav a { white-space: nowrap; }
   .modes { grid-template-columns: minmax(0, 1fr); }
   .mode-list { flex-direction: row; justify-content: flex-start; overflow-x: auto; padding-bottom: 10px; order: -1; scrollbar-color: var(--navy-700) transparent; }
   .mode-list button { width: auto; white-space: nowrap; flex: none; }
-  .ride, .code, .guide, .player { grid-template-columns: minmax(0, 1fr); }
+  .code > div { position: static; }
+  .ride, .code, .guide, .player, .news { grid-template-columns: minmax(0, 1fr); }
   .now { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 0 20px; align-items: center; }
   .now h3 { margin-top: 0; } .now p { min-height: 0; }
   .now audio { grid-column: 1 / -1; }

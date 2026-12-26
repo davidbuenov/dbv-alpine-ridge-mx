@@ -225,72 +225,30 @@ GetMusicTrackTitle<public>(TrackIdx:int)<computes>:string =
     else:
         "SUMMIT AT MIDNIGHT"
 
-GetMusicTrackTag<public>(LangIdx:int, TrackIdx:int)<computes>:string =
-    if (TrackIdx = 0):
-        if (LangIdx = 1) { "ALPINE MX OST  ·  2:55  ·  FREE" } else { "ALPINE MX OST  ·  2:55  ·  GRATIS" }
-    else if (TrackIdx = 1):
-        if (LangIdx = 1) { "ALPINE MX OST  ·  2:58  ·  FREE" } else { "ALPINE MX OST  ·  2:58  ·  GRATIS" }
-    else if (TrackIdx = 2):
-        if (LangIdx = 1) { "ALPINE MX OST  ·  2:56  ·  FREE" } else { "ALPINE MX OST  ·  2:56  ·  GRATIS" }
-    else if (TrackIdx = 3):
-        if (LangIdx = 1) { "SOFT CLASSIC RADIO  ·  LOOP  ·  FREE" } else { "RADIO CLÁSICA SUAVE  ·  BUCLE  ·  GRATIS" }
-    else if (TrackIdx = 4):
-        if (LangIdx = 1) { "ALPINE MX OST  ·  2:50  ·  100 COINS" } else { "ALPINE MX OST  ·  2:50  ·  100 MONEDAS" }
-    else if (TrackIdx = 5):
-        if (LangIdx = 1) { "ALPINE MX OST  ·  2:53  ·  140 COINS" } else { "ALPINE MX OST  ·  2:53  ·  140 MONEDAS" }
-    else if (TrackIdx = 6):
-        if (LangIdx = 1) { "ALPINE MX OST  ·  2:58  ·  180 COINS" } else { "ALPINE MX OST  ·  2:58  ·  180 MONEDAS" }
-    else if (TrackIdx = 7):
-        if (LangIdx = 1) { "ALPINE MX OST  ·  3:02  ·  220 COINS" } else { "ALPINE MX OST  ·  3:02  ·  220 MONEDAS" }
-    else:
-        if (LangIdx = 1) { "ALPINE MX OST  ·  2:57  ·  280 COINS" } else { "ALPINE MX OST  ·  2:57  ·  280 MONEDAS" }
+GetMusicTrackTag<public>(TrackIdx:int):message =
+    Cost := GetMusicTrackCost(TrackIdx)
+    case (TrackIdx):
+        0 => F_SongFree("2:55")
+        1 => F_SongFree("2:58")
+        2 => F_SongFree("2:56")
+        3 => U_RadioTag
+        4 => F_SongCost("2:50", Cost)
+        5 => F_SongCost("2:53", Cost)
+        6 => F_SongCost("2:58", Cost)
+        7 => F_SongCost("3:02", Cost)
+        _ => F_SongCost("2:57", Cost)
 
-GetMusicTrackDesc<public>(LangIdx:int, TrackIdx:int)<computes>:string =
-    if (TrackIdx = 0):
-        if (LangIdx = 1):
-            "The signature Alpine Ridge anthem: crisp riffs and high-altitude drive from the very first gate."
-        else:
-            "El himno oficial de Alpine Ridge: energía alpina y ritmo directo desde la parrilla de salida."
-    else if (TrackIdx = 1):
-        if (LangIdx = 1):
-            "Smooth, wide-open synths made for carving fast curves across sunlit glaciers."
-        else:
-            "Sintetizadores amplios y fluidos ideales para enlazar curvas rápidas sobre el glaciar."
-    else if (TrackIdx = 2):
-        if (LangIdx = 1):
-            "Adrenaline-packed downhill tempo built for giant Ski Jumping launches and turbo bursts."
-        else:
-            "Ritmo trepidante de descenso pensado para grandes saltos de Ski Jumping y descargas de nitro."
-    else if (TrackIdx = 3):
-        if (LangIdx = 1):
-            "The original soft electronic ambient loop from Fortnite Creative. Relaxed and steady."
-        else:
-            "El bucle electrónico suave clásico de Fortnite Creative. Relajado, limpio y envolvente."
-    else if (TrackIdx = 4):
-        if (LangIdx = 1):
-            "High-tension pulse for razor-sharp braking zones and hairpins on black ice."
-        else:
-            "Pulso de alta tensión para frenadas al límite y horquillas sobre hielo negro."
-    else if (TrackIdx = 5):
-        if (LangIdx = 1):
-            "Tight nocturnal groove tailored for rhythmic whoops, slalom gates and technical trials."
-        else:
-            "Ritmo nocturno preciso para encadenar whoops, puertas de eslalon y zonas técnicas de trials."
-    else if (TrackIdx = 6):
-        if (LangIdx = 1):
-            "Luminous night-ride synthwave with rolling basslines under the alpine moon."
-        else:
-            "Synthwave nocturno luminoso con líneas de bajo envolventes bajo la luna alpina."
-    else if (TrackIdx = 7):
-        if (LangIdx = 1):
-            "Epic midnight mountain theme: soaring leads for conquering the toughest stages."
-        else:
-            "Tema épico de alta montaña a medianoche para conquistar las etapas más exigentes."
-    else:
-        if (LangIdx = 1):
-            "The grand finale track of the album: pure championship atmosphere at the summit."
-        else:
-            "El gran cierre del disco: atmósfera pura de campeonato al coronar la cima."
+GetMusicTrackDesc<public>(TrackIdx:int):message =
+    case (TrackIdx):
+        0 => U_Song0
+        1 => U_Song1
+        2 => U_Song2
+        3 => U_Song3
+        4 => U_Song4
+        5 => U_Song5
+        6 => U_Song6
+        7 => U_Song7
+        _ => U_Song8
 
 # Curated Track Packs (Cups): each pack drives a distinct base seed under the hood
 # without ever exposing technical "seed" concepts to players.
@@ -344,55 +302,22 @@ IsTrackPackUnlocked<public>(Profile:alpine_player_profile, PackIdx:int)<computes
     else:
         HasSeenTutorialBit(Profile.SeenTutorialMask, GetTrackPackUnlockBit(PackIdx))
 
-GetTrackPackUnlockHint<public>(LangIdx:int, PackIdx:int, StagesCleared:int)<computes>:string =
-    ReqStages := GetTrackPackUnlockStages(PackIdx)
-    Cost := GetTrackPackCost(PackIdx)
-    if (LangIdx = 1):
-        "Clear {ReqStages} stages ({StagesCleared}/{ReqStages}) OR unlock now for {Cost} COINS"
-    else:
-        "Supera {ReqStages} etapas ({StagesCleared}/{ReqStages}) O desbloquéala ya por {Cost} MONEDAS"
+GetTrackPackUnlockHint<public>(PackIdx:int, StagesCleared:int):message =
+    F_PackHint(GetTrackPackUnlockStages(PackIdx), StagesCleared, GetTrackPackCost(PackIdx))
 
-GetTrackPackName<public>(LangIdx:int, PackIdx:int)<computes>:string =
-    if (PackIdx = 1):
-        if (LangIdx = 1) { "VERTIGO CUP" } else { "COPA VÉRTIGO" }
-    else if (PackIdx = 2):
-        if (LangIdx = 1) { "GLACIER PRO" } else { "COPA GLACIAR" }
-    else if (PackIdx = 3):
-        if (LangIdx = 1) { "EXTREME SUMMIT" } else { "COPA EXTREMA" }
-    else:
-        if (LangIdx = 1) { "CLASSIC CUP" } else { "COPA CLÁSICA" }
+GetTrackPackName<public>(PackIdx:int):message =
+    case (PackIdx):
+        1 => T_CupVertigo
+        2 => T_CupGlacier
+        3 => T_CupExtreme
+        _ => T_CupClassic
 
-GetTrackPackShortLabel<public>(LangIdx:int, PackIdx:int)<computes>:string =
-    if (PackIdx = 1):
-        if (LangIdx = 1) { "VERTIGO" } else { "VÉRTIGO" }
-    else if (PackIdx = 2):
-        if (LangIdx = 1) { "GLACIER" } else { "GLACIAR" }
-    else if (PackIdx = 3):
-        if (LangIdx = 1) { "EXTREME" } else { "EXTREMA" }
-    else:
-        if (LangIdx = 1) { "CLASSIC" } else { "CLÁSICA" }
-
-GetTrackPackDesc<public>(LangIdx:int, PackIdx:int)<computes>:string =
-    if (PackIdx = 1):
-        if (LangIdx = 1):
-            "New layouts across all 9 modes · long leaps, S-bridges & fresh 2.5D obstacles"
-        else:
-            "Nuevos trazados en los 9 modos · saltos largos, puentes en S y retos 2.5D"
-    else if (PackIdx = 2):
-        if (LangIdx = 1):
-            "Technical high-speed routes · linked chicanes, whoops & steep glacier drops"
-        else:
-            "Trazados técnicos rápidos · chicanes enlazadas, whoops y bajadas glaciares"
-    else if (PackIdx = 3):
-        if (LangIdx = 1):
-            "Extreme summit layouts · bold obstacle sequences for veteran alpine riders"
-        else:
-            "Rutas extremas de alta montaña · combinaciones exigentes en todos los modos"
-    else:
-        if (LangIdx = 1):
-            "Official championship layouts · included free for every game mode"
-        else:
-            "Trazados oficiales de campeonato · incluida gratis para todos los modos"
+GetTrackPackDesc<public>(PackIdx:int):message =
+    case (PackIdx):
+        1 => T_CupVertigoDesc
+        2 => T_CupGlacierDesc
+        3 => T_CupExtremeDesc
+        _ => T_CupClassicDesc
 
 # Live session leaderboard entry supporting Best Times, Highest Stunt Scores, Faults & Medals per level.
 level_leaderboard_entry<public> := struct:
@@ -447,48 +372,31 @@ EvaluateStageMedal<public>(
     else:
         1
 
-# Human-readable Spanish medal label for HUD, Victory card & Records tab.
-GetMedalName<public>(MedalTier:int)<computes>:string =
+# Medal name for the HUD, the victory card and the records.
+GetMedalName<public>(MedalTier:int):message =
     if (MedalTier >= 4):
-        "PLATINO"
+        T_Platinum
     else if (MedalTier = 3):
-        "ORO"
+        T_Gold
     else if (MedalTier = 2):
-        "PLATA"
+        T_Silver
     else if (MedalTier = 1):
-        "BRONCE"
+        T_Bronze
     else:
-        "SIN MEDALLA"
+        T_NoMedal
 
-# English medal label (3.5.5 ES / EN).
-GetMedalNameEn<public>(MedalTier:int)<computes>:string =
+# Short medal tag for compact leaderboard rows.
+GetMedalTag<public>(MedalTier:int):message =
     if (MedalTier >= 4):
-        "PLATINUM"
+        T_TagPlatinum
     else if (MedalTier = 3):
-        "GOLD"
+        T_TagGold
     else if (MedalTier = 2):
-        "SILVER"
+        T_TagSilver
     else if (MedalTier = 1):
-        "BRONZE"
+        T_TagBronze
     else:
-        "NO MEDAL"
-
-# Localized medal label (0=ES, 1=EN).
-GetMedalNameLoc<public>(LangIdx:int, MedalTier:int)<computes>:string =
-    if (LangIdx = 1) { GetMedalNameEn(MedalTier) } else { GetMedalName(MedalTier) }
-
-# Short 3-char medal tag for compact leaderboard rows.
-GetMedalTag<public>(MedalTier:int)<computes>:string =
-    if (MedalTier >= 4):
-        "PLA"
-    else if (MedalTier = 3):
-        "ORO"
-    else if (MedalTier = 2):
-        "PLT"
-    else if (MedalTier = 1):
-        "BRZ"
-    else:
-        "---"
+        Raw("---")
 
 # Coin bonus awarded for achieving each medal tier on stage finish.
 GetMedalCoinBonus<public>(MedalTier:int)<computes>:int =
@@ -551,8 +459,8 @@ CloneProfile<public>(
 
 # Returns a profile copy with Coins incremented (clamped >= 0).
 ProfileAddCoins<public>(Base:alpine_player_profile, DeltaCoins:int)<transacts>:alpine_player_profile =
-    Raw := Base.Coins + DeltaCoins
-    SafeCoins := if (Raw < 0) { 0 } else { Raw }
+    NewCoins := Base.Coins + DeltaCoins
+    SafeCoins := if (NewCoins < 0) { 0 } else { NewCoins }
     CloneProfile(
         Base,
         SafeCoins,
@@ -707,34 +615,14 @@ GetRiderName<public>(RiderIdx:int)<computes>:string =
         "CYRUS"
 
 # Short specialty summary shown in HUD & Garage UI.
-GetRiderSpecialty<public>(RiderIdx:int)<computes>:string =
-    if (RiderIdx = 0):
-        "+12% puntos en Ski Jumping"
-    else if (RiderIdx = 1):
-        "-0.8s penalización al caer"
-    else if (RiderIdx = 2):
-        "+18% recarga de Turbo Nitro"
-    else if (RiderIdx = 3):
-        "+15% puntos en Acrobacias"
-    else if (RiderIdx = 4):
-        "+6% velocidad en Asfalto/GP"
-    else:
-        "+6% velocidad en Nieve/Tierra"
-
-# English specialty summary (3.5.5 ES / EN).
-GetRiderSpecialtyEn<public>(RiderIdx:int)<computes>:string =
-    if (RiderIdx = 0):
-        "+12% Ski Jumping points"
-    else if (RiderIdx = 1):
-        "-0.8s fall penalty"
-    else if (RiderIdx = 2):
-        "+18% Turbo Nitro recharge"
-    else if (RiderIdx = 3):
-        "+15% stunt points"
-    else if (RiderIdx = 4):
-        "+6% speed on Asphalt/GP"
-    else:
-        "+6% speed on Snow/Dirt"
+GetRiderSpecialty<public>(RiderIdx:int):message =
+    case (RiderIdx):
+        0 => T_Rider0
+        1 => T_Rider1
+        2 => T_Rider2
+        3 => T_Rider3
+        4 => T_Rider4
+        _ => T_Rider5
 
 # Short bike label for HUD and dual leaderboards.
 GetBikeDisplayName<public>(BikeKind:int)<computes>:string =
@@ -770,19 +658,19 @@ ComputeTurboMultiplier<public>(
     Profile:alpine_player_profile,
     IsMultiplayer:logic
 )<computes>:float =
-    Raw := 1.32 + IntToFloat(Profile.TurboLevel) * 0.08 + IntToFloat(Profile.SpeedLevel) * 0.02
+    RawMult := 1.32 + IntToFloat(Profile.TurboLevel) * 0.08 + IntToFloat(Profile.SpeedLevel) * 0.02
     if (IsMultiplayer?):
-        if (Raw > 1.48) { 1.48 } else { Raw }
+        if (RawMult > 1.48) { 1.48 } else { RawMult }
     else:
-        ClampFloat(Raw, 1.30, 1.65)
+        ClampFloat(RawMult, 1.30, 1.65)
 
 # Top speed (km/h) the Turbo can push the bike to: 85 / 90 / 95 / 100 by Turbo level.
 # Multiplayer keeps the anti-snowball guardrail: 90 at most.
 ComputeTurboCapKmh<public>(Profile:alpine_player_profile, IsMultiplayer:logic)<computes>:int =
     # The Engine upgrade adds 2 km/h per level (a ridden bike ignores any other speed bonus).
-    Raw := 85 + Profile.TurboLevel * 5 + Profile.SpeedLevel * 2
+    RawKmh := 85 + Profile.TurboLevel * 5 + Profile.SpeedLevel * 2
     MaxKmh := if (IsMultiplayer?) { 90 } else { 106 }
-    if (Raw > MaxKmh) { MaxKmh } else { Raw }
+    if (RawKmh > MaxKmh) { MaxKmh } else { RawKmh }
 
 # Computes Turbo/Nitro burst duration (seconds).
 ComputeTurboDuration<public>(Profile:alpine_player_profile)<computes>:float =
@@ -849,7 +737,10 @@ GetTrickInfo<public>(TrickIdx:int)<computes>:tuple(string, int) =
     else:
         ("TSUNAMI 360 EXTREMO", 320)
 
-# Checks if a tutorial bit (1, 2, 4, 8, 16) has already been shown.
+# Bits of SeenTutorialMask in use: 1..8 upgrades, 16 Sport Bike, 32..128 unlocked cups, 256 Trials intro card.
+TrialsIntroTutorialBit<public>:int = 256
+
+# Checks if a tutorial bit has already been shown.
 HasSeenTutorialBit<public>(Mask:int, BitValue:int)<computes>:logic =
     if (BitValue <= 0):
         true

@@ -163,6 +163,8 @@ generated_track_data<public> := struct<computes>:
     Checkpoints<public>:[]track_checkpoint_data = array{}
     Callouts<public>:[]track_callout_data = array{}
     SkiJumpZones<public>:[]ski_jump_zone_data = array{}
+    # First track of new players: forest path up to ShowcaseForestEndCm, high road after that.
+    IsShowcase<public>:logic = false
     VerticalLoops<public>:[]trials_loop_data = array{}
     TrialsMovers<public>:[]trials_mover_data = array{}
     FinishPosition<public>:vector3 = vector3{}
@@ -196,8 +198,8 @@ SmoothStepFloat<public>(T:float)<computes>:float =
 
 # Deterministic LCG PRNG step returning (NextState, ValueInRange).
 NextRandomRange<public>(State:int, MinVal:float, MaxVal:float)<computes>:tuple(int, float) =
-    Raw := Abs(State * 1103515245 + 12345)
-    NextState := if (M := Mod[Raw, 2147483647]):
+    RawState := Abs(State * 1103515245 + 12345)
+    NextState := if (M := Mod[RawState, 2147483647]):
         M
     else:
         1
@@ -448,6 +450,12 @@ GetArchetypeCatalogTag<public>(Idx:int)<computes>:string =
     else:
         "Clásico alpino equilibrado · saltos y curvas"
 
+# Seed of the showcase track (first race of a new player). No cup or shuffle uses negative seeds.
+ShowcaseTrackSeed<public>:int = -40
+
+# From this Forward on, the showcase track is above the trees and falls work as in the high tracks.
+ShowcaseForestEndCm<public>:float = 45200.0
+
 # Mutable builder helper assembling modular alpine motocross sections cleanly.
 alpine_stage_builder := class:
     SafeLevel:int
@@ -494,8 +502,8 @@ alpine_stage_builder := class:
     RollInt(MaxExclusive:int)<transacts>:int =
         if (MaxExclusive <= 1):
             return 0
-        Raw := RollRange(0.0, IntToFloat(MaxExclusive))
-        if (Idx := Floor[Raw]):
+        RawRoll := RollRange(0.0, IntToFloat(MaxExclusive))
+        if (Idx := Floor[RawRoll]):
             if (Idx < 0) { 0 } else if (Idx >= MaxExclusive) { MaxExclusive - 1 } else { Idx }
         else:
             0
@@ -2068,6 +2076,81 @@ alpine_stage_builder := class:
                 }
         FinishPos
 
+    # Showcase track: an easy jump leaving the village, the first half of the forest, a climb above the treetops and
+    # a big ski jump to finish. Until ShowcaseForestEndCm the plan is the one of AddForestStage, because the trees
+    # leave room only along those points.
+    AddShowcaseStage()<transacts>:vector3 =
+        set MaxCheckpointUp = 9000.0
+        AddCallout(track_callout_kind.BigJump, vector3{Forward := 8800.0, Left := 0.0, Up := 1510.0}, "PRIMER SALTO", "Acelera recto · la bajada te recoge")
+        AddCallout(track_callout_kind.StepDown, vector3{Forward := 13600.0, Left := 999.0, Up := 640.0}, "BAJADA AL BOSQUE", "Sigue el camino · si te alejas vuelves al checkpoint")
+        AddCallout(track_callout_kind.NarrowBridge, vector3{Forward := 22400.0, Left := 1155.0, Up := 240.0}, "PUENTE DEL ARROYO", "Tablones de madera · no te salgas")
+        AddCallout(track_callout_kind.BigJump, vector3{Forward := 33300.0, Left := -1594.0, Up := 130.0}, "SALTO DEL LEÑADOR", "Acelera en la rampa y aterriza en el camino")
+        AddCallout(track_callout_kind.NarrowBridge, vector3{Forward := 43600.0, Left := 530.0, Up := 800.0}, "PASARELA DE LAS COPAS", "Arriba, entre los árboles · no te caigas")
+
+        PathWidth := 840.0
+        # First jump: at full speed with turbo the bike flies straight for about 40 m, so the landing goes straight on and
+        # is very wide. The bend towards the forest starts after it.
+        # (Forward, Left, Up, width, zone)
+        FirstJump := array{
+            (8800.0, 0.0, 1510.0, 840.0, track_zone_type.Ramp),
+            (10000.0, 0.0, 1600.0, 900.0, track_zone_type.JumpGap),
+            # Dirt, not Forest: the snow banks are three times as wide as the road is high and would bury the cabins.
+            (11300.0, 0.0, 1290.0, 1300.0, track_zone_type.Dirt),
+            (12900.0, 120.0, 900.0, 1300.0, track_zone_type.Dirt),
+            (14600.0, 800.0, 520.0, 1150.0, track_zone_type.Forest),
+            (16500.0, 1700.0, 250.0, 950.0, track_zone_type.Forest)
+        }
+        for (Step : FirstJump):
+            AppendPoint(vector3{Forward := Step(0), Left := Step(1), Up := Step(2)}, Step(3), 0.0, Step(4))
+
+        # (Forward, Left, Up, zone)
+        Route := array{
+            (18500.0, 2187.0, 140.0, track_zone_type.Forest),
+            (21000.0, 1819.0, 140.0, track_zone_type.Forest),
+            (22400.0, 1155.0, 240.0, track_zone_type.Forest),
+            (23300.0, 607.0, 330.0, track_zone_type.WoodDeck),
+            (25700.0, -1007.0, 330.0, track_zone_type.Forest),
+            (26900.0, -1719.0, 220.0, track_zone_type.Forest),
+            (28500.0, -2383.0, 110.0, track_zone_type.Forest),
+            (30000.0, -2600.0, 110.0, track_zone_type.Forest),
+            (32000.0, -2208.0, 110.0, track_zone_type.Forest),
+            (33300.0, -1594.0, 130.0, track_zone_type.Ramp),
+            (34500.0, -871.0, 330.0, track_zone_type.JumpGap),
+            (35900.0, 22.0, 230.0, track_zone_type.Forest),
+            (37400.0, 853.0, 120.0, track_zone_type.Forest),
+            (40000.0, 1500.0, 110.0, track_zone_type.Forest),
+            (42000.0, 1163.0, 330.0, track_zone_type.WoodDeck),
+            (42800.0, 872.0, 560.0, track_zone_type.WoodDeck),
+            (43600.0, 530.0, 800.0, track_zone_type.WoodDeck),
+            (44400.0, 170.0, 1040.0, track_zone_type.WoodDeck),
+            (45200.0, -172.0, 1280.0, track_zone_type.WoodDeck),
+            (46600.0, -631.0, 1700.0, track_zone_type.WoodDeck),
+            (48000.0, -800.0, 2120.0, track_zone_type.WoodDeck),
+            (50500.0, -500.0, 2870.0, track_zone_type.WoodDeck),
+            (53500.0, 0.0, 3770.0, track_zone_type.WoodDeck),
+            (56200.0, 0.0, 4560.0, track_zone_type.Dirt)
+        }
+        for (Step : Route):
+            Pos := vector3{Forward := Step(0), Left := Step(1), Up := Step(2)}
+            AppendPoint(Pos, PathWidth, 0.0, Step(3))
+            # On the outermost point of a bend, where the path runs straight ahead.
+            if (Step(0) = 18500.0 or Step(0) = 30000.0 or Step(0) = 40000.0):
+                set Checkpoints += array{
+                    track_checkpoint_data{
+                        Index := CheckpointIdx,
+                        Position := Pos,
+                        YawRad := 0.0,
+                        ForwardDir := vector3{Forward := 1.0, Left := 0.0, Up := 0.0},
+                        DistanceCm := ApproxDist
+                    }
+                }
+                set CheckpointIdx += 1
+
+        # Fourth checkpoint at the top of the tower. The hill ends at Up 1325, over the trees.
+        AddSafeCheckpoint()
+        AddSkiJumpChute(6000.0, 1150.0, 3200.0, 1000.0, 0.45, 1400.0, 1700.0, 2700.0, true, "GRAN TRAMPOLÍN OLÍMPICO")
+        AddSkiJumpFinishApron()
+
     # Flat golden Olympic finish apron after the final Ski Jump landing hill.
     AddSkiJumpFinishApron()<transacts>:vector3 =
         FinishPos := vector3{Forward := CurF + 1800.0, Left := 0.0, Up := CurU}
@@ -2168,7 +2251,8 @@ GenerateAlpineTrackWithMode<public>(
     else:
         ResolveStageTheme(Seed, SafeLevel)
     StageArch := Theme(0)
-    ArchName := Theme(1)
+    IsShowcase := if (Seed = ShowcaseTrackSeed and StageArch = track_archetype.AlpineForest) { true } else { false }
+    ArchName := if (IsShowcase?) { "PISTA DE ESTRENO" } else { Theme(1) }
     StageSurf := Theme(2)
     SurfName := Theme(3)
 
@@ -2234,8 +2318,11 @@ GenerateAlpineTrackWithMode<public>(
     var FinishPos:vector3 = vector3{}
     case (StageArch):
         track_archetype.AlpineForest =>
-            # + 3: the first level of the Classic Cup is variant 0.
-            set FinishPos = Builder.AddForestStage(if (M4 := Mod[LayoutSeed + 3, 4]) { M4 } else { 0 })
+            if (IsShowcase?):
+                set FinishPos = Builder.AddShowcaseStage()
+            else:
+                # + 3: the first level of the Classic Cup is variant 0.
+                set FinishPos = Builder.AddForestStage(if (M4 := Mod[LayoutSeed + 3, 4]) { M4 } else { 0 })
 
         track_archetype.AlpineTrials =>
             # Authentic 2.5D Trials obstacle course (78° oblique camera!) with 12 distinct obstacle blueprints
@@ -2823,6 +2910,7 @@ GenerateAlpineTrackWithMode<public>(
         Checkpoints := Builder.Checkpoints,
         Callouts := Builder.Callouts,
         SkiJumpZones := Builder.SkiJumpZones,
+        IsShowcase := IsShowcase,
         VerticalLoops := Builder.VerticalLoops,
         TrialsMovers := Builder.TrialsMovers,
         FinishPosition := FinishPos,

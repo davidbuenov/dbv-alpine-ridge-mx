@@ -25,7 +25,7 @@
   <header class="nav">
     <div class="wrap">
       <a class="brand" href="#main"><img src="assets/favicon.png" alt="" width="34" height="34">Alpine Ridge MX</a>
-      <nav aria-label="Principal"><a href="#video">Vídeo</a><a href="#modes">Modos</a><a href="#tracks">Pistas</a><a href="#music">Música</a><a href="#code">Código</a><a href="#guide">Manual</a><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx">GitHub</a></nav>
+      <nav aria-label="Principal"><a href="#video">Vídeo</a><a href="#news">Novedades</a><a href="#modes">Modos</a><a href="#tracks">Pistas</a><a href="#music">Música</a><a href="#code">Código</a><a href="#guide">Manual</a><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx">GitHub</a></nav>
       <a class="lang" href="en/" hreflang="en" lang="en">English</a>
     </div>
   </header>
@@ -36,7 +36,6 @@
       <div class="wrap">
         <div class="hero-copy">
           <img class="hero-logo" src="images/logo.webp" width="1000" height="431" alt="DBV Alpine Ridge MX">
-          <p class="hero-eyebrow"><span class="badge-version">v0.3.0</span> Gratis en Fortnite · Código abierto · Español/English</p>
           <h1>Motocross alpino para Fortnite, con pistas que se construyen solas</h1>
           <p>De 1 a 4 jugadores, de la salida a la cima en minuto y medio. Nitro, trucos, looping de 360° y un gorila gigante en la meta.</p>
           <div class="actions">
@@ -44,6 +43,7 @@
             <a class="btn btn-line" href="#video"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.8v16.4c0 .9 1 1.4 1.7.9l12-8.2c.7-.4.7-1.4 0-1.8l-12-8.2C7 2.400 6 2.900 6 3.800z"/></svg>Ver el vídeo</a>
           </div>
           <p data-code>Código de la isla: 2324-6614-2329</p>
+          <p class="hero-meta"><span class="badge-version">v0.4.0</span> Gratis en Fortnite · Código abierto · 18 idiomas</p>
         </div>
       </div>
       <svg class="ridge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path fill="#070d22" d="M0 120V86l70-22 48 16 92-44 60 30 44-12 96 34 88-40 52 18 74-38 92 46 66-16 84 30 98-52 58 28 50-12 92 40 76-30 60 14 90-46 60 34 90-24v80z"/></svg>
@@ -54,6 +54,29 @@
         <h2>Así se juega</h2>
         <div class="video"><button type="button" aria-label="Reproducir el vídeo del juego"><img src="images/shot-start.webp" width="1600" height="899" alt=""><span class="play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.8v16.4c0 .9 1 1.4 1.7.9l12-8.2c.7-.4.7-1.4 0-1.8l-12-8.2C7 2.400 6 2.900 6 3.800z"/></svg>Reproducir</span></button></div>
         <p class="note"><a href="https://youtu.be/3qiOUTIEWHk">Abrir en YouTube</a></p>
+      </div>
+    </section>
+
+    <section id="news">
+      <div class="wrap">
+        <h2>Nuevo en la 0.4.0</h2>
+        <p class="lead">Jugar con amigos es ahora un campeonato, y la primera carrera está pensada para quien llega de nuevas.</p>
+        <div class="news">
+          <div class="champ">
+            <h3>Campeonato multijugador</h3>
+            <p>De 2 a 4 pilotos corren cada copa con salida común. Hay clasificación general tras cada etapa y campeón al final.</p>
+            <table class="points">
+              <caption>Puntos por etapa</caption>
+              <thead><tr><th scope="col">1.º</th><th scope="col">2.º</th><th scope="col">3.º</th><th scope="col">4.º</th><th scope="col">Mejores trucos</th></tr></thead>
+              <tbody><tr><td>10</td><td>7</td><td>5</td><td>3</td><td>+1</td></tr></tbody>
+            </table>
+          </div>
+          <ul>
+            <li><h3>Votación de copa y modo</h3><p>Con dos o más jugadores, la copa o el modo se cambian si más de la mitad dice que sí. Nadie reinicia la partida de los demás.</p></li>
+            <li><h3>Tu primera carrera</h3><p>Eliges entre dos motos, con la Sport Bike prestada, y sales a una pista de estreno de unos 760 m con bosque y gran salto final.</p></li>
+            <li><h3>18 idiomas</h3><p>El juego sale en el idioma de tu Fortnite. Las traducciones se hicieron con ayuda de IA y ningún hablante nativo las ha revisado.</p></li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -209,23 +232,26 @@
     <section id="code">
       <div class="wrap">
         <h2>El código es abierto</h2>
-        <p class="lead">15.056 líneas de Verse en siete archivos, con Scene Graph y licencia MIT. El proyecto nació en el bootcamp profesional de UEFN 2026 y se desarrolló con la ayuda de <a href="https://davidbuenov.github.io/dbv-unreal-ai/">DBV Unreal AI</a>.</p>
+        <p class="lead">16.985 líneas de Verse en diez archivos, con Scene Graph y licencia MIT. El proyecto nació en el bootcamp profesional de UEFN 2026 y se desarrolló con la ayuda de <a href="https://davidbuenov.github.io/dbv-unreal-ai/">DBV Unreal AI</a>.</p>
         <div class="code">
           <ul class="files">
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/spline_math.verse">spline_math.verse</a><span>Splines Catmull-Rom y construcción de cada sector de pista. 2.836 líneas.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/track_generator_component.verse">track_generator_component.verse</a><span>Coloca en el mundo la pista, sus soportes y los obstáculos. 1.550 líneas.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/race_manager_component.verse">race_manager_component.verse</a><span>La carrera completa: motos, checkpoints, nitro, trucos y cámaras. 4.585 líneas.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/progression_state.verse">progression_state.verse</a><span>Monedas, mejoras, pilotos y medallas que se guardan entre sesiones. 960 líneas.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/race_hud.verse">race_hud.verse</a><span>HUD en directo, avisos del copiloto y tarjeta de victoria. 1.922 líneas.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/garage_ui.verse">garage_ui.verse</a><span>Menú en carrera: modos, copas, garaje, pilotos y récords. 1.661 líneas.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/front_end_ui.verse">front_end_ui.verse</a><span>Portada, galerías ilustradas, créditos e idioma. 1.542 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/spline_math.verse">spline_math.verse</a><span>Splines Catmull-Rom y construcción de cada sector de pista. 2.924 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/track_generator_component.verse">track_generator_component.verse</a><span>Coloca en el mundo la pista, sus soportes y los obstáculos. 1.572 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/race_manager_component.verse">race_manager_component.verse</a><span>La carrera completa: motos, checkpoints, nitro, trucos y cámaras. 5.340 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/progression_state.verse">progression_state.verse</a><span>Monedas, mejoras, pilotos y medallas que se guardan entre sesiones. 851 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/race_hud.verse">race_hud.verse</a><span>HUD en directo, avisos del copiloto y tarjeta de victoria. 1.742 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/garage_ui.verse">garage_ui.verse</a><span>Menú en carrera: modos, copas, garaje, pilotos y récords. 1.636 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/front_end_ui.verse">front_end_ui.verse</a><span>Portada, galerías ilustradas, créditos e idioma. 1.619 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/championship.verse">championship.verse</a><span>Campeonato multijugador: puntos, general y votación. 203 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/standings_ui.verse">standings_ui.verse</a><span>Tabla general y torre de tiempos en directo. 104 líneas.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/loc_text.verse">loc_text.verse</a><span>Textos del juego, traducidos a 18 idiomas. 994 líneas.</span></li>
           </ul>
           <div>
 <pre tabindex="0"><code><span class="c"># Azar determinista: misma semilla, misma pista</span>
 <span class="n">NextRandomRange</span>&lt;<span class="k">public</span>&gt;(State:int, MinVal:float,
     MaxVal:float)&lt;<span class="k">computes</span>&gt;:tuple(int, float) =
-    Raw := Abs(State * 1103515245 + 12345)
-    NextState := <span class="k">if</span> (M := Mod[Raw, 2147483647]):
+    RawState := Abs(State * 1103515245 + 12345)
+    NextState := <span class="k">if</span> (M := Mod[RawState, 2147483647]):
         M
     <span class="k">else</span>:
         1
@@ -260,7 +286,7 @@
       <div class="cols">
         <div>
           <a class="brand" href="#main"><img src="assets/favicon.png" alt="" width="34" height="34">DBV Alpine Ridge MX</a>
-          <p style="margin-top:12px">Versión 0.3.0 · En español e inglés</p>
+          <p style="margin-top:12px">Versión 0.4.0 · En 18 idiomas</p>
           <div class="actions"><a class="btn btn-main" data-play href="https://www.fortnite.com/@davidbuenov/2324-6614-2329">Jugar en Fortnite</a></div>
         </div>
         <ul>

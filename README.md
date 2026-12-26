@@ -15,12 +15,13 @@ Alpine motocross for Fortnite, for one to four players, built with **UEFN and Ve
 - 9 stage styles, from Ski Jumping to side-view Alpine Trials 2.5D and the Alpine Forest, plus Arcade Mix, which chains them all.
 - 4 cups that change the layouts of every style, and an endless Freestyle mode.
 - Rechargeable nitro, five aerial tricks that chain, bike upgrades and six riders with their own perks.
+- In multiplayer, each cup is a points championship with overall standings, and the cup or mode is chosen by vote.
 - Medals, personal records and progress saved between sessions.
-- An original eight-track soundtrack. Playable in English and Spanish.
+- An original eight-track soundtrack. Playable in 18 languages, following the language of your Fortnite (AI-assisted translations, not reviewed by native speakers).
 
 ## The code
 
-The seven Verse files are in [`verse/AlpineMX`](verse/AlpineMX):
+The ten Verse files of the game are in [`verse/AlpineMX`](verse/AlpineMX):
 
 | File | What it does |
 | --- | --- |
@@ -30,7 +31,12 @@ The seven Verse files are in [`verse/AlpineMX`](verse/AlpineMX):
 | [`progression_state.verse`](verse/AlpineMX/progression_state.verse) | Persistent coins, upgrades, riders, cups and medals |
 | [`race_hud.verse`](verse/AlpineMX/race_hud.verse) | Live HUD, co-driver callouts and victory card |
 | [`garage_ui.verse`](verse/AlpineMX/garage_ui.verse) | In-race menu |
-| [`front_end_ui.verse`](verse/AlpineMX/front_end_ui.verse) | Title screen, galleries, credits and language switch |
+| [`front_end_ui.verse`](verse/AlpineMX/front_end_ui.verse) | Title screen, welcome screen, galleries and credits |
+| [`championship.verse`](verse/AlpineMX/championship.verse) | Multiplayer championship: stage points, overall standings and vote card |
+| [`standings_ui.verse`](verse/AlpineMX/standings_ui.verse) | Overall standings table and live timing tower |
+| [`loc_text.verse`](verse/AlpineMX/loc_text.verse) | Localizable texts, with English as the source |
+
+There is also [`zz_welcome_test.verse`](verse/AlpineMX/zz_welcome_test.verse), a test switch for the welcome screen that is turned off.
 
 A good place to start is `GenerateAlpineTrackWithMode` in `spline_math.verse`.
 

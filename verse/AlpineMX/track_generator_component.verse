@@ -289,7 +289,17 @@ track_generator_component<public> := class<final_super>(component):
                     F
                 else:
                     4
-                NumSteps := if (RawSteps < 4) { 4 } else { RawSteps }
+                BaseSteps := if (RawSteps < 4) { 4 } else { RawSteps }
+
+                # In a bend, two slabs leave an open wedge on the outer edge, and if the road also climbs or goes down
+                # that wedge is a step. Longer slabs close the wedge and shorter ones make the step small.
+                TurnRad := if (P1.Zone = track_zone_type.Spiral or IsTrialsMode?) { 0.0 } else { MeasureSpanTurnRad(P0.Position, P1.Position, P2.Position, P3.Position) }
+                HalfWidthCm := 0.5 * (if (P1.WidthCm > P2.WidthCm) { P1.WidthCm } else { P2.WidthCm })
+                BaseWedgeCm := HalfWidthCm * TurnRad / IntToFloat(BaseSteps)
+                StepCm := BaseWedgeCm * Abs(P2.Position.Up - P1.Position.Up) / (if (SpanDist > 100.0) { SpanDist } else { 100.0 })
+                SplitCount := if (StepCm > 6.0) { 3 } else if (StepCm > 3.0) { 2 } else { 1 }
+                NumSteps := BaseSteps * SplitCount
+                BendOverlapCm := ClampFloat(BaseWedgeCm * 1.4 / IntToFloat(SplitCount), 0.0, 60.0)
 
                 for (StepIdx := 0..NumSteps - 1):
                     T0 := IntToFloat(StepIdx) / IntToFloat(NumSteps)
@@ -323,7 +333,7 @@ track_generator_component<public> := class<final_super>(component):
                             WidthCm,
                             ActiveThickness,
                             # Tight turns open wedges on the outer edge: longer slabs close them.
-                            if (P1.Zone = track_zone_type.Spiral) { SafeOverlap + 34.0 } else { SafeOverlap }
+                            if (P1.Zone = track_zone_type.Spiral) { SafeOverlap + 34.0 } else { SafeOverlap + BendOverlapCm }
                         )
                         SlabEnt := MakeBoxEntity(SlabXform, SlabMat, true)
                         set PendingBatch += array{SlabEnt}
@@ -387,6 +397,18 @@ track_generator_component<public> := class<final_super>(component):
 
         if (PendingBatch.Length > 0):
             CommitBatch(PendingBatch)
+
+    # How much the road turns (radians, seen from above) along one span of the spline.
+    MeasureSpanTurnRad<private>(P0:vector3, P1:vector3, P2:vector3, P3:vector3)<reads>:float =
+        DirA := EvaluateCatmullRomTangent(P0, P1, P2, P3, 0.0)
+        DirB := EvaluateCatmullRomTangent(P0, P1, P2, P3, 0.5)
+        DirC := EvaluateCatmullRomTangent(P0, P1, P2, P3, 1.0)
+        MeasureTurnRad(DirA, DirB) + MeasureTurnRad(DirB, DirC)
+
+    MeasureTurnRad<private>(DirA:vector3, DirB:vector3)<reads>:float =
+        Cross := DirA.Forward * DirB.Left - DirA.Left * DirB.Forward
+        Dot := DirA.Forward * DirB.Forward + DirA.Left * DirB.Left
+        if (Abs(Cross) < 0.001) { 0.0 } else { Abs(ArcTan(Cross, Dot)) }
 
     CommitBatch<private>(Batch:[]entity):void =
         Entity.AddEntities(Batch)

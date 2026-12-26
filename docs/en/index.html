@@ -25,7 +25,7 @@
   <header class="nav">
     <div class="wrap">
       <a class="brand" href="#main"><img src="../assets/favicon.png" alt="" width="34" height="34">Alpine Ridge MX</a>
-      <nav aria-label="Main"><a href="#video">Video</a><a href="#modes">Modes</a><a href="#tracks">Tracks</a><a href="#music">Music</a><a href="#code">Code</a><a href="#guide">Guide</a><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx">GitHub</a></nav>
+      <nav aria-label="Main"><a href="#video">Video</a><a href="#news">New</a><a href="#modes">Modes</a><a href="#tracks">Tracks</a><a href="#music">Music</a><a href="#code">Code</a><a href="#guide">Guide</a><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx">GitHub</a></nav>
       <a class="lang" href="../" hreflang="es" lang="es">Español</a>
     </div>
   </header>
@@ -36,7 +36,6 @@
       <div class="wrap">
         <div class="hero-copy">
           <img class="hero-logo" src="../images/logo.webp" width="1000" height="431" alt="DBV Alpine Ridge MX">
-          <p class="hero-eyebrow"><span class="badge-version">v0.3.0</span> Free in Fortnite · Open source · English/Español</p>
           <h1>Alpine motocross for Fortnite, on tracks that build themselves</h1>
           <p>One to four players, start gate to summit in a minute and a half. Nitro, tricks, a 360° loop and a giant gorilla at the finish line.</p>
           <div class="actions">
@@ -44,6 +43,7 @@
             <a class="btn btn-line" href="#video"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.8v16.4c0 .9 1 1.4 1.7.9l12-8.2c.7-.4.7-1.4 0-1.8l-12-8.2C7 2.400 6 2.900 6 3.800z"/></svg>Watch the video</a>
           </div>
           <p data-code>Island code: 2324-6614-2329</p>
+          <p class="hero-meta"><span class="badge-version">v0.4.0</span> Free in Fortnite · Open source · 18 languages</p>
         </div>
       </div>
       <svg class="ridge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path fill="#070d22" d="M0 120V86l70-22 48 16 92-44 60 30 44-12 96 34 88-40 52 18 74-38 92 46 66-16 84 30 98-52 58 28 50-12 92 40 76-30 60 14 90-46 60 34 90-24v80z"/></svg>
@@ -54,6 +54,29 @@
         <h2>See it in motion</h2>
         <div class="video"><button type="button" aria-label="Play the gameplay video"><img src="../images/shot-start.webp" width="1600" height="899" alt=""><span class="play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.8v16.4c0 .9 1 1.4 1.7.9l12-8.2c.7-.4.7-1.4 0-1.8l-12-8.2C7 2.400 6 2.900 6 3.800z"/></svg>Play video</span></button></div>
         <p class="note"><a href="https://youtu.be/3qiOUTIEWHk">Open on YouTube</a></p>
+      </div>
+    </section>
+
+    <section id="news">
+      <div class="wrap">
+        <h2>New in 0.4.0</h2>
+        <p class="lead">Playing with friends is now a championship, and the first race is made for newcomers.</p>
+        <div class="news">
+          <div class="champ">
+            <h3>Multiplayer championship</h3>
+            <p>2 to 4 riders race each cup from a common start, with overall standings after every stage and a champion at the end.</p>
+            <table class="points">
+              <caption>Points per stage</caption>
+              <thead><tr><th scope="col">1st</th><th scope="col">2nd</th><th scope="col">3rd</th><th scope="col">4th</th><th scope="col">Best stunts</th></tr></thead>
+              <tbody><tr><td>10</td><td>7</td><td>5</td><td>3</td><td>+1</td></tr></tbody>
+            </table>
+          </div>
+          <ul>
+            <li><h3>Vote for cup and mode</h3><p>With two or more players, the cup or mode changes only if more than half say yes. Nobody can restart everyone else's game.</p></li>
+            <li><h3>Your first race</h3><p>Pick one of two bikes, with the Sport Bike on loan, and ride an opening track of about 760 m with forest and a big final jump.</p></li>
+            <li><h3>18 languages</h3><p>The game appears in the language of your own Fortnite. Translations were made with the help of AI and no native speaker has reviewed them.</p></li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -209,23 +232,26 @@
     <section id="code">
       <div class="wrap">
         <h2>The code is open</h2>
-        <p class="lead">15,056 lines of Verse in seven files, built on Scene Graph under the MIT license. The project was born in the 2026 UEFN Professional Bootcamp and developed with the help of <a href="https://davidbuenov.github.io/dbv-unreal-ai/en/">DBV Unreal AI</a>.</p>
+        <p class="lead">16,985 lines of Verse in ten files, built on Scene Graph under the MIT license. The project was born in the 2026 UEFN Professional Bootcamp and developed with the help of <a href="https://davidbuenov.github.io/dbv-unreal-ai/en/">DBV Unreal AI</a>.</p>
         <div class="code">
           <ul class="files">
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/spline_math.verse">spline_math.verse</a><span>Catmull-Rom splines and the builder for every track sector. 2,836 lines.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/track_generator_component.verse">track_generator_component.verse</a><span>Places the track, its supports and the obstacles in the world. 1,550 lines.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/race_manager_component.verse">race_manager_component.verse</a><span>The whole race: bikes, checkpoints, nitro, tricks and cameras. 4,585 lines.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/progression_state.verse">progression_state.verse</a><span>Coins, upgrades, riders and medals saved between sessions. 960 lines.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/race_hud.verse">race_hud.verse</a><span>Live HUD, co-driver callouts and the victory card. 1,922 lines.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/garage_ui.verse">garage_ui.verse</a><span>In-race menu: modes, cups, garage, riders and records. 1,661 lines.</span></li>
-          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/front_end_ui.verse">front_end_ui.verse</a><span>Title screen, illustrated galleries, credits and language. 1,542 lines.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/spline_math.verse">spline_math.verse</a><span>Catmull-Rom splines and the builder for every track sector. 2,924 lines.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/track_generator_component.verse">track_generator_component.verse</a><span>Places the track, its supports and the obstacles in the world. 1,572 lines.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/race_manager_component.verse">race_manager_component.verse</a><span>The whole race: bikes, checkpoints, nitro, tricks and cameras. 5,340 lines.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/progression_state.verse">progression_state.verse</a><span>Coins, upgrades, riders and medals saved between sessions. 851 lines.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/race_hud.verse">race_hud.verse</a><span>Live HUD, co-driver callouts and the victory card. 1,742 lines.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/garage_ui.verse">garage_ui.verse</a><span>In-race menu: modes, cups, garage, riders and records. 1,636 lines.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/front_end_ui.verse">front_end_ui.verse</a><span>Title screen, illustrated galleries, credits and language. 1,619 lines.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/championship.verse">championship.verse</a><span>Multiplayer championship: points, standings and vote. 203 lines.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/standings_ui.verse">standings_ui.verse</a><span>Overall standings table and live timing tower. 104 lines.</span></li>
+          <li><a href="https://github.com/davidbuenov/dbv-alpine-ridge-mx/blob/main/verse/AlpineMX/loc_text.verse">loc_text.verse</a><span>Game texts, translated into 18 languages. 994 lines.</span></li>
           </ul>
           <div>
 <pre tabindex="0"><code><span class="c"># Deterministic LCG: same seed, same track</span>
 <span class="n">NextRandomRange</span>&lt;<span class="k">public</span>&gt;(State:int, MinVal:float,
     MaxVal:float)&lt;<span class="k">computes</span>&gt;:tuple(int, float) =
-    Raw := Abs(State * 1103515245 + 12345)
-    NextState := <span class="k">if</span> (M := Mod[Raw, 2147483647]):
+    RawState := Abs(State * 1103515245 + 12345)
+    NextState := <span class="k">if</span> (M := Mod[RawState, 2147483647]):
         M
     <span class="k">else</span>:
         1
@@ -260,7 +286,7 @@
       <div class="cols">
         <div>
           <a class="brand" href="#main"><img src="../assets/favicon.png" alt="" width="34" height="34">DBV Alpine Ridge MX</a>
-          <p style="margin-top:12px">Version 0.3.0 · In Spanish and English</p>
+          <p style="margin-top:12px">Version 0.4.0 · In 18 languages</p>
           <div class="actions"><a class="btn btn-main" data-play href="https://www.fortnite.com/@davidbuenov/2324-6614-2329">Play in Fortnite</a></div>
         </div>
         <ul>

@@ -52,8 +52,8 @@ Los botones de *música* y *SFX*, en la portada y en el menú en carrera, pasan 
   [Piloto], [Chispas naranjas con el Nitro, brillo helado sobre nieve y destello dorado al conseguir algo.],
 )
 
-#nota-dev(titulo: "Un dispositivo por volumen")[
-  Verse no puede cambiar el volumen de un dispositivo de audio, así que cada sonido tiene tres, uno por volumen: 8 canciones, la radio y 5 efectos suman *42 dispositivos de audio*. Los originales hacen de `MED` y las copias terminan en `_MIN` y `_MAX`. `race_manager_component.verse` elige cuál suena para cada jugador. Los 5 `vfx_spawner_device` y las 3 auras siguen en `Gameplay/Phase4`.
+#nota-dev(titulo: "Volumen por jugador")[
+  El volumen de la música lo ponen dos `audio_mixer_device` (`MIN` y `MED`): `race_manager_component.verse` registra en ellos a cada jugador, y `MAX` no usa ninguno. La radio y los efectos tienen un dispositivo por volumen (las copias terminan en `_MIN` y `_MAX`): 8 canciones, 3 de radio y 15 de efectos. Los 5 `vfx_spawner_device` y las 3 auras siguen en `Gameplay/Phase4`.
 ]
 
 == Cómo Crece la Dificultad

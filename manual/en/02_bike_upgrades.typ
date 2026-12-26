@@ -93,11 +93,11 @@ Each of the 6 alpine riders appears as an interactive 3D `character_device` show
   [`1`], [*Control*], [Ramirez (Combat)], [`-0.8 s` fall respawn penalty (`ComputeEffectiveFallPenalty`).],
   [`2`], [*Hairpin*], [Cyrus (Combat)], [`+18%` passive *Turbo Nitro* recharge rate (`ComputeTurboRegenPerSec`).],
   [`3`], [*Jade Racer*], [Lena (Casual)], [`+15%` points on all *Aerial Stunts* (`ComputeStuntScoreMultiplier`).],
-  [`4`], [*Overtaker*], [Robbie (Combat)], [`+6%` speed on *Asphalt / Grand Prix* (no effect yet in v0.3.0).],
-  [`5`], [*Alpine Ace*], [Emmy (Casual)], [`+6%` speed on *Snow / Dirt* (default rider; no effect yet in v0.3.0).],
+  [`4`], [*Overtaker*], [Robbie (Combat)], [`+6%` speed on *Asphalt / Grand Prix* (no effect yet in v0.4.0).],
+  [`5`], [*Alpine Ace*], [Emmy (Casual)], [`+6%` speed on *Snow / Dirt* (default rider; no effect yet in v0.4.0).],
 )
 
-#nota-dev(titulo: "Known issue in v0.3.0")[
+#nota-dev(titulo: "Known issue in v0.4.0")[
   The speed perks of *Overtaker* and *Alpine Ace* still have no effect on the bike: the game ignores that modifier while riding. The perks of the other four riders do work.
 ]
 
@@ -106,6 +106,8 @@ Each of the 6 alpine riders appears as an interactive 3D `character_device` show
 #decision("Automatic Competitive Parity in Multiplayer", id: "D-07 / D-3.1")[
   Whenever `Playspace.GetPlayers().Length > 1`, `progression_state.verse` and `race_manager_component.verse` balance the race automatically: the Turbo Nitro cap drops to `90 km/h` for everyone, and trailing riders (`>= 8%` behind the leader) receive Slipstream (`+35%` faster Nitro recharge).
 ]
+
+With two or more players, each cup is a points championship and the cup or mode is decided by vote (chapter 5).
 
 The in-race menu (`garage_ui.verse`) opens with #kbd("B") (PC) or #kbd("D-Pad Down") (gamepad) and hides the HUD while open. It has five tabs:
 + *`MODE`*: Play *Arcade Mix* (a cup of 9 stages) or any of the 9 modes on its own; those keep going up in level without end.

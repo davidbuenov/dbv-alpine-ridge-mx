@@ -6,7 +6,7 @@
 // =============================================================================
 
 // Default preview settings in DBV Typst Editor (override via --input lang=es / version=player)
-#let lang-previo = "en"
+#let lang-previo = "es"
 #let version-previa = "dev"
 
 #let lang-doc = sys.inputs.at("lang", default: lang-previo)

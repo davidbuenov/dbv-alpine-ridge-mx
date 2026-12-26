@@ -6,8 +6,8 @@
 
 #import "styles.typ": *
 
-#let juego-version = "v0.3.0"
-#let guia-version = "v0.7.0"
+#let juego-version = "v0.4.0"
+#let guia-version = "v0.8.0"
 #let es-es = lang-doc == "es"
 #let fecha-edicion = if es-es { "Diciembre 2026" } else { "December 2026" }
 #let autores = "David Bueno Vallejo & David Bueno Carmona"
@@ -38,7 +38,7 @@
         Aldea alpina y túnel de hielo, `BOSQUE ALPINO` con unos 3900 pinos, `SKI JUMPING ALPINO` con torre de 85 m, `GRAND PRIX ALPINO` y `TRIALS ALPINO 2.5D` con 12 trazados y obstáculos móviles.
       ],
       tarjeta("Copas, Resumen Final & Medallas", color: naranja)[
-        4 Copas de 9 etapas, cada una más difícil, + *Circuito Libre*. Resumen con tiempos, medallas y puntos al terminar, y récords por copa y modo. Todo en español e inglés.
+        4 Copas de 9 etapas, cada una más difícil, + *Circuito Libre*. Campeonato multijugador con votación, resumen al terminar y récords por copa y modo. En 18 idiomas.
       ],
       tarjeta("Mejoras, Trucos & 6 Pilotos en Vivo", color: morado)[
         4 mejoras, `Dirt Bike` y `Sport Bike`, Turbo Nitro progresivo (`[Q]` / `[B·○]`), 5 acrobacias que dependen del tiempo en el aire, 6 pilotos con cambio real de personaje y equilibrio Multijugador.
@@ -62,7 +62,7 @@
         Alpine village and ice tunnel, `ALPINE FOREST` with about 3900 pines, `ALPINE SKI JUMPING` with an 85 m tower, `ALPINE GRAND PRIX` and `ALPINE TRIALS 2.5D` with 12 layouts and moving obstacles.
       ],
       tarjeta("Cups, Final Summary & Medals", color: naranja)[
-        4 Cups of 9 stages, each one harder, + *Freestyle*. A summary with times, medals and points at the end, and records by cup and mode. Everything in Spanish and English.
+        4 Cups of 9 stages, each one harder, + *Freestyle*. Multiplayer championship with voting, a summary at the end and records by cup and mode. In 18 languages.
       ],
       tarjeta("Upgrades, Tricks & 6 Live Riders", color: morado)[
         4 upgrades, `Dirt Bike` and `Sport Bike`, progressive Turbo Nitro (`[Q]` / `[B·○]`), 5 tricks that depend on air time, 6 riders with a real character swap, and Multiplayer balance.

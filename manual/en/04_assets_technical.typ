@@ -8,12 +8,12 @@
 #tema(4, "Technical Reference: Verse Modules, Devices & Assets", estado: "Done", modulos: ("Verse", "Scene Graph", "PBR", "Devices", "Lore"))
 
 #objetivo[
-  Be the technical reference of *v0.3.0*: the seven Verse modules, the saved data, the Creative devices of `MotocrossAlpino`, the lessons learned with UEFN 44.10, the materials and the assets.
+  Be the technical reference of *v0.4.0*: the ten Verse modules, the saved data, the Creative devices of `MotocrossAlpino`, the lessons learned with UEFN 44.10, the materials and the assets.
 ]
 
 == Verse Modules (`/UEFNBootcampVerseProject/AlpineMX/`)
 
-The seven modules compile without errors and hang from the `AlpineTrackGenerator` entity, at `(0, 0, 0)`:
+The ten modules compile without errors and hang from the `AlpineTrackGenerator` entity, at `(0, 0, 0)`:
 
 #tabla(
   (auto, 1fr),
@@ -24,7 +24,10 @@ The seven modules compile without errors and hang from the `AlpineTrackGenerator
   [`progression_state.verse`], [Saved data and rules: coins, upgrades, medals, cups, records by cup and mode, music, volume, HUD, riders and tricks.],
   [`race_hud.verse`], [Race HUD with its three modes, messages, victory card, cup summary and text translation.],
   [`garage_ui.verse`], [In-race menu with five tabs: mode, cups, garage, riders and records.],
-  [`front_end_ui.verse`], [Title screen, mode, cup and music galleries, language, help and credits. Contains `GameVersion`.],
+  [`front_end_ui.verse`], [Title screen, mode, cup and music galleries, welcome screen, help and credits. Contains `GameVersion`.],
+  [`championship.verse`], [Multiplayer championship points, order of the overall standings and vote card.],
+  [`standings_ui.verse`], [Result tables: overall standings, stage podium and timing tower.],
+  [`loc_text.verse`], [All the translatable texts of the game.],
 )
 
 == Saved Data
@@ -39,7 +42,7 @@ UEFN allows *6 persistent variables per island*, and the game uses all six:
   [`AlpineAudioPrefs`], [Music and effects on or off.],
   [`AlpineHudPrefs`], [HUD mode, and music and effects volume.],
   [`AlpineMusicPrefs`], [Selected song and unlocked songs.],
-  [`AlpineLanguagePrefs`], [Spanish or English.],
+  [`AlpineLanguagePrefs`], [Language chosen in earlier versions. Since v0.4.0 Fortnite sets the language, but the variable is kept for compatibility.],
 )
 
 #atencion[
@@ -51,7 +54,7 @@ UEFN allows *6 persistent variables per island*, and the game uses all six:
 #tabla(
   (1.7fr, 2.8fr),
   [*Devices*], [*What they are for*],
-  [42 audio devices], [8 songs, the radio and 5 effects, with one version per volume (`MIN`, `MED`, `MAX`).],
+  [Audio], [8 songs, the radio and 5 effects (the last two with one device per volume), plus 2 `audio_mixer_device`s for the music.],
   [5 `vfx_spawner_device` and 3 auras], [Fireworks, confetti, sparkles, dust and snow; Nitro, snow and trick auras.],
   [`Alpine_VehicleBooster` and `Alpine_SportJumpBooster`], [Impulse pads that move under the bike for the turbo and the jump.],
   [`input_trigger_device`], [Turbo, tricks, menu and HUD. Others block the native inventory and marker.],
@@ -70,7 +73,7 @@ UEFN allows *6 persistent variables per island*, and the game uses all six:
   [*Topic*], [*Verified rule*],
   [Coordinates], [LUF (`/Verse.org/SpatialMath`) for 3D logic; `/UnrealEngine.com/Temporary/SpatialMath` only for the interface.],
   [Bike speed], [A ridden bike ignores `movement_modulator_device`. The turbo works with an impulse pad.],
-  [Volume], [Verse cannot change it: you need one device per volume.],
+  [Volume], [Verse does not change the volume of an audio device. An `audio_mixer_device` lowers it per player, but does not reach the sound of the Fortnite radio.],
   [Sounds per player], [`Can Be Heard By = Instigator Only` and no spatialization.],
   [Loop], [`MakeShortestRotationBetween`; never unsigned `ArcCos`.],
   [Bike change], [Take the rider off the old bike before seating them on the new one, a moment later.],

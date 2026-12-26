@@ -5,10 +5,10 @@
 // =============================================================================
 #import "../styles.typ": *
 
-#tema(0, "Game Vision & Design Pillars", estado: "Done", modulos: ("Design", "Architecture", "v0.3.0"))
+#tema(0, "Game Vision & Design Pillars", estado: "Done", modulos: ("Design", "Architecture", "v0.4.0"))
 
 #objetivo[
-  Explain what *DBV Alpine Ridge MX* is, what version *v0.3.0* offers, and how the project has grown since its first phase.
+  Explain what *DBV Alpine Ridge MX* is, what version *v0.4.0* offers, and how the project has grown since its first phase.
 ]
 
 == What is DBV Alpine Ridge MX?
@@ -25,7 +25,7 @@ Each stage takes about *90 seconds*, and there are *nine modes*:
 
 #captura("shot_01_origin_valley.png", [The alpine valley seen from the start platform: the village street, pines, cabins and the frozen waterfall.])
 
-#figura("architecture_hybrid.svg", [Game architecture in v0.3.0: alpine world and forest in `MotocrossAlpino`, seven Verse modules and the essential Creative devices.])
+#figura("architecture_hybrid.svg", [Game architecture in v0.4.0: alpine world and forest in `MotocrossAlpino`, ten Verse modules and the essential Creative devices.])
 
 == Design Pillars
 
@@ -35,8 +35,8 @@ Each stage takes about *90 seconds*, and there are *nine modes*:
   [From start to finish], [Stages of about 90 s with a start, four checkpoints and a finish. Faults and time decide the medal: Bronze, Silver, Gold or Platinum.],
   [Nine modes and four cups], [Each cup has nine stages and is harder than the one before. Freestyle creates new layouts for free.],
   [Reasons to come back], [Records by cup and mode, coins, four upgrades, two bikes, six riders, five tricks and songs to unlock.],
-  [An interface to your taste], [Three HUD modes, music and effects volume, keyboard or gamepad, and everything in Spanish and English.],
-  [Close races], [In multiplayer the Turbo has the same cap for everyone, and riders who fall behind recharge faster.],
+  [An interface to your taste], [Three HUD modes, music and effects volume, keyboard or gamepad, and 18 languages, following the one you use in Fortnite.],
+  [Close races], [In multiplayer the Turbo has the same cap for everyone, and riders who fall behind recharge faster. Each cup is a points championship.],
 )
 
 == Project History
@@ -51,6 +51,7 @@ Each stage takes about *90 seconds*, and there are *nine modes*:
   [v0.1.0], [First complete playable version (15 December 2026).],
   [v0.2.0], [Cups, illustrated galleries, original soundtrack, redesigned menu and two languages.],
   [v0.3.0], [Alpine Forest, cup summary, 12 Trials layouts, six new sections, three HUD modes, volume and a more controllable bike.],
+  [v0.4.0], [Multiplayer championship with voting, 18 languages, welcome screen, opening track and new result tables.],
 )
 
 #nota-dev(titulo: "Active level and revision control")[

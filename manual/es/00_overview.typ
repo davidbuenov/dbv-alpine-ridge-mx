@@ -5,10 +5,10 @@
 // =============================================================================
 #import "../styles.typ": *
 
-#tema(0, "Visión del Juego y Pilares de Diseño", estado: "Completado", modulos: ("Diseño", "Arquitectura", "v0.3.0"))
+#tema(0, "Visión del Juego y Pilares de Diseño", estado: "Completado", modulos: ("Diseño", "Arquitectura", "v0.4.0"))
 
 #objetivo[
-  Explicar qué es *DBV Alpine Ridge MX*, qué ofrece la versión *v0.3.0* y cómo ha crecido el proyecto desde la primera fase.
+  Explicar qué es *DBV Alpine Ridge MX*, qué ofrece la versión *v0.4.0* y cómo ha crecido el proyecto desde la primera fase.
 ]
 
 == ¿Qué es DBV Alpine Ridge MX?
@@ -25,7 +25,7 @@ Cada etapa dura unos *90 segundos* y hay *nueve modos*:
 
 #captura("shot_01_origin_valley.png", [Vista del valle alpino desde la plataforma de salida: la calle de la aldea, pinos, cabañas y la cascada congelada.])
 
-#figura("architecture_hybrid.svg", [Arquitectura del juego en la v0.3.0: mundo alpino y bosque en `MotocrossAlpino`, siete módulos Verse y los dispositivos Creative imprescindibles.])
+#figura("architecture_hybrid.svg", [Arquitectura del juego en la v0.4.0: mundo alpino y bosque en `MotocrossAlpino`, diez módulos Verse y los dispositivos Creative imprescindibles.])
 
 == Pilares de Diseño
 
@@ -35,8 +35,8 @@ Cada etapa dura unos *90 segundos* y hay *nueve modos*:
   [De la salida a la meta], [Etapas de unos 90 s con salida, cuatro checkpoints y meta. Los fallos y el tiempo deciden la medalla: Bronce, Plata, Oro o Platino.],
   [Nueve modos y cuatro copas], [Cada copa tiene nueve etapas y es más difícil que la anterior. El Circuito Libre crea trazados nuevos gratis.],
   [Motivos para volver], [Récords por copa y modo, monedas, cuatro mejoras, dos motos, seis pilotos, cinco trucos y canciones por desbloquear.],
-  [Interfaz a tu gusto], [Tres modos de HUD, volumen de música y efectos, teclado o mando, y todo en español e inglés.],
-  [Carreras igualadas], [En multijugador el turbo tiene el mismo tope para todos y quien va detrás recarga antes.],
+  [Interfaz a tu gusto], [Tres modos de HUD, volumen de música y efectos, teclado o mando, y 18 idiomas según el que tengas en Fortnite.],
+  [Carreras igualadas], [En multijugador el turbo tiene el mismo tope para todos y quien va detrás recarga antes. Cada copa es un campeonato por puntos.],
 )
 
 == Historia del Proyecto
@@ -51,6 +51,7 @@ Cada etapa dura unos *90 segundos* y hay *nueve modos*:
   [v0.1.0], [Primera versión jugable completa (15 de diciembre de 2026).],
   [v0.2.0], [Copas, galerías ilustradas, banda sonora original, menú rediseñado y juego en dos idiomas.],
   [v0.3.0], [Bosque Alpino, resumen de copa, 12 trazados de Trials, seis tramos nuevos, tres HUD, volumen y conducción más controlable.],
+  [v0.4.0], [Campeonato multijugador con votación, 18 idiomas, pantalla de bienvenida, pista de estreno y tablas de resultados nuevas.],
 )
 
 #nota-dev(titulo: "Nivel activo y control de versiones")[

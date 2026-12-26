@@ -3,6 +3,73 @@
 All notable changes to the island, one section per version (newest first).
 Each completed task is checked in to Lore (UEFN revision control) as a restore point.
 
+## [0.4.0] — 2026-12-26
+
+> Compiles cleanly; played solo and in a first two-player test (2026-12-26). Items marked "not checked one by one",
+> "not playtested yet" or "not ridden yet" were not confirmed separately. The test mode of the welcome screen is off; `zz_welcome_test.verse` is still in the project.
+> Guide v0.8.0 documents this version.
+
+### Changed after the two-player test (2026-12-26)
+- The vote has no time limit and the proposer can cancel it; if it cannot pass, the Cups menu opens again.
+- With two or more players, the cup is chosen by vote at the start and after a cup.
+- Overall standings and stage podium as large borderless tables, and a live timing tower on the left during the race.
+- Fixed: the Trials side camera was removed from everybody when the first rider finished.
+- Fixed: the bike chosen on the welcome screen was not kept for the next stages.
+- Per-player music volume with audio mixers, with clearer steps between MIN, MED and MAX; 16 unused players removed.
+
+### Added
+- **18 languages (not checked one by one):** every player sees the island in the language of their own Fortnite, so the
+  language flags are gone. All 589 texts have a translation in `Content/Localization/*.po`, checked for variables, line
+  breaks and numbers; no native speaker has reviewed them. The native language of the project is now English.
+- **Multiplayer championship (T07-T10, not checked one by one):** stage points 10, 7, 5 and 3, plus 1 for the best
+  stunts; overall standings after each stage and a champion at the end of the cup. All riders start together on the same
+  clock, newcomers join the current stage, and a rider who leaves stays in the standings as "(left)".
+- **Vote to change cup or mode (T09):** more than half of the riders must say yes; no time limit (see above). Not during
+  a race; alone there is no vote.
+- **Trials side camera, turbo and Sport Bike jump per player (T11, not checked one by one).**
+- **Welcome screen (T05, seen in game on 2026-12-26):** players with no cleared stages see only the logo, a choice of two
+  bikes and PLAY. The Sport Bike is on loan for that race; at the finish a card says that clearing level 2 unlocks it. The
+  full menu opens after the first race. In a session with more players, the newcomer joins the current stage.
+- **Minimap hidden in the full-screen menus (not playtested yet):** it comes back when the race view returns.
+- **Camera trip between the two bikes (not playtested yet):** choosing the other bike moves the camera to it instead of
+  cutting. One camera per player slot (`Alpine_Showroom_*_1..4`, `LS_Showroom_1..4`), carried by a hidden prop. The Sport
+  Bike shown is the white one with stickers, also the one of the first player at the Origin.
+- **Bike showroom (seen in game on 2026-12-26; now slower, one turn in 50 s):** behind the welcome screen, a camera circles the real bike the player is choosing,
+  on a podium among cliffs and pines behind the Origin. The texts, with three ratings per bike, stay on the left.
+- **Showcase track (T06, not playtested yet):** the first solo race is a new track of about 760 m, with a target time near
+  60 s: easy jump leaving the village, half of the forest, a climb above the treetops and a big ski jump to finish. It
+  gives coins but belongs to no cup and keeps no record.
+- **Trials intro card (T04):** before the countdown, a card presents Trials as a special mode where balance matters more
+  than speed. The full text shows once per player, and in solo the countdown waits 4 s for it; after that it is shorter.
+  In multiplayer it says that the camera is the usual one.
+
+### Fixed
+- **First jump of the showcase track (not ridden yet):** riders often fell under the ramp. The landing is now straight and
+  13 m wide, and the bend starts after it. Three trees were moved away from it.
+- **Steps between road slabs in bends (not ridden yet):** in a bend going up or down, the outer edge had gaps of about
+  50 cm and steps of about 12 cm. Those stretches now use shorter slabs with more overlap, on every track except Trials.
+- **Veering off at the start (view direction checked in game, not ridden yet):** the rider is turned towards the road,
+  looking level, before getting on the bike.
+- **Rescue beside the road (not playtested yet):** a rider who falls next to the forest road, below it, goes back to the
+  checkpoint after 0.8 s.
+- **Minimap back in the menu (not playtested yet):** hiding it is repeated for a few seconds after the menu opens.
+- **View stuck on the showroom bike after PLAY (fix not playtested yet):** the showroom sequences now end like the Trials
+  one: camera cut in `RestoreState` ending 10 frames before the sequence, no loop, `GoToEndAndStop` before `Stop`.
+- **Flicker at the edge of the Origin (fix not playtested yet):** the Origin pad and the snow terrace had a side on the same
+  plane; the terrace is now 20 cm further in.
+- **Records table in other languages:** auto localization translated the variable names of the rows (`{Rank}` became
+  `{Rang}` in French) and broke them in 17 languages. They now use short names (`{N1}`), which it keeps.
+
+### Changed
+- **Music volume with audio mixers (T12, checked by ear):** `Alpine_MusicMixer_MIN` and `_MED` lower the music only
+  for the players registered in them; MAX uses none. The 16 old `_MIN` / `_MAX` song players were removed; the radio and
+  the effects keep theirs.
+- **The language is no longer chosen in the island (replaces T03):** it follows Fortnite, also for existing profiles.
+- **Mountains always loaded (T02):** the 9 peaks and 8 cliffs of `AlpineWorld/Peaks` are no longer spatially loaded, so they
+  do not pop in during a race.
+- **Giant pines always loaded (not playtested yet):** the same for the 26 `AlpinePine_Route_*` (80-110 m tall) and the two
+  big ones at the Origin. Memory still to be measured again.
+
 ## [0.3.0] — 2026-12-24 — published
 
 > Compiles cleanly; partly playtested. Includes everything from the internal 0.2.1 milestone.

@@ -12,9 +12,9 @@ using { /UnrealEngine.com/Temporary/UI }
 using { /Verse.org/Colors }
 using { /Verse.org/Simulation }
 
-FrontMsg<localizes>(Text:string):message = "{Text}"
-
-# --- LANGUAGE (0 = Español, 1 = English), saved per player across sessions ---
+# --- LANGUAGE ---
+# Not used since 0.4.0: every text is localizable and follows the language of Fortnite (loc_text.verse). The saved map
+# stays because it was already published.
 alpine_language_pref<public> := class<final><persistable>:
     LangIdx<public>:int = 0
 
@@ -24,21 +24,24 @@ GetPlayerLanguage<public>(Player:player)<transacts>:int =
     if (Pref := AlpineLanguagePrefs[Player]):
         Pref.LangIdx
     else:
-        0
+        1
+
+# First visit: saves the language so it does not change later. New players start in English; whoever already has a
+# profile played before 0.4.0, when the default was Spanish. Call it before LoadOrCreateProfile creates the profile.
+EnsurePlayerLanguage<public>(Player:player):void =
+    HasLanguage := if (Pref := AlpineLanguagePrefs[Player]) { true } else { false }
+    if (HasLanguage = false):
+        IsReturning := if (Prof := AlpinePlayerProfiles[Player]) { true } else { false }
+        SavePlayerLanguage(Player, if (IsReturning?) { 0 } else { 1 })
 
 SavePlayerLanguage<public>(Player:player, LangIdx:int)<transacts>:void =
     SafeIdx := if (LangIdx = 1) { 1 } else { 0 }
     if (set AlpineLanguagePrefs[Player] = alpine_language_pref{LangIdx := SafeIdx}) {}
 
-# Picks the Spanish or English variant of a UI string.
-Tr<public>(Lang:int, Es:string, En:string)<computes>:string =
-    if (Lang = 1) { En } else { Es }
-
 # Callbacks from the title screen into race_manager_component.
 title_screen_delegate<public> := interface:
     HandleTitlePlayArcade<public>(Player:player):void
     HandleTitleOpenMenu<public>(Player:player, TabIdx:int):void
-    HandleTitleSetLanguage<public>(Player:player, LangIdx:int):void
     HandleTitleExit<public>(Player:player):void
     # Mode gallery: CardIdx 0 = Arcade Mix, 1..8 = archetype catalog index 0..7.
     HandleTitlePlayMode<public>(Player:player, CardIdx:int):void
@@ -50,21 +53,30 @@ title_screen_delegate<public> := interface:
     HandleTitleToggleSfx<public>(Player:player):void
     # Soundtrack gallery: unlocks (with coins if locked), equips & plays TrackIdx 0..8 immediately.
     HandleTitleSelectMusic<public>(Player:player, TrackIdx:int):void
+    # Welcome screen: starts the first race on the chosen bike (0 = Dirt, 1 = Sport on loan).
+    HandleWelcomePlay<public>(Player:player, BikeKind:int):void
+
+# View of player_title_screen for new players: logo, language, bike and PLAY.
+CupsViewIdx<public>:int = 3
+WelcomeViewIdx<public>:int = 6
+
+# Range of values that a color_block accepts as opacity.
+scrim_opacity := type{_X:float where 0.0 <= _X, _X <= 1.0}
 
 # Current game version shown on the Title Screen (bottom-left) and in Credits.
-GameVersion<public>:string = "0.3.0"
+GameVersion<public>:string = "0.4.0"
 
 # Mode gallery (10 cards) and Cups gallery (4 Cups + Freestyle Shuffle = 5 cards).
 GalleryCardCount<public>:int = 10
 CupsCardCount<public>:int = 5
 
-GetGalleryCardName<public>(Lang:int, CardIdx:int)<computes>:string =
+GetGalleryCardName<public>(Lang:int, CardIdx:int):message =
     if (CardIdx = 0):
-        "ARCADE MIX"
+        Raw("ARCADE MIX")
     else if (CardIdx = 1):
         Tr(Lang, "CRESTA ALPINA", "ALPINE RIDGE")
     else if (CardIdx = 2):
-        "SKI JUMPING"
+        Raw("SKI JUMPING")
     else if (CardIdx = 3):
         Tr(Lang, "TRIALS ALPINO 2.5D", "ALPINE TRIALS 2.5D")
     else if (CardIdx = 4):
@@ -80,7 +92,7 @@ GetGalleryCardName<public>(Lang:int, CardIdx:int)<computes>:string =
     else:
         Tr(Lang, "CAÑÓN DE WHOOPS", "WHOOPS CANYON")
 
-GetGalleryCardDesc<public>(Lang:int, CardIdx:int)<computes>:string =
+GetGalleryCardDesc<public>(Lang:int, CardIdx:int):message =
     if (CardIdx = 0):
         Tr(Lang, "Los 9 estilos encadenados en un campeonato.\nCada etapa superada sube la dificultad.", "All 9 styles back to back in one championship.\nEvery stage you clear raises the difficulty.")
     else if (CardIdx = 1):
@@ -102,7 +114,7 @@ GetGalleryCardDesc<public>(Lang:int, CardIdx:int)<computes>:string =
     else:
         Tr(Lang, "Olas rítmicas y saltos encadenados\npara los amantes del ritmo.", "Rhythm whoops and chained jumps\nfor lovers of flow.")
 
-GetGalleryCardTags<public>(Lang:int, CardIdx:int)<computes>:string =
+GetGalleryCardTags<public>(Lang:int, CardIdx:int):message =
     if (CardIdx = 0):
         Tr(Lang, "TODAS LAS MOTOS  ·  DIFICULTAD PROGRESIVA", "ALL BIKES  ·  PROGRESSIVE DIFFICULTY")
     else if (CardIdx = 3):
@@ -172,12 +184,13 @@ GetMusicCardColor<public>(TrackIdx:int)<computes>:color =
         MakeColorFromSRGB(1.0, 0.84, 0.28)
 
 # ActionKind:
-#   0 = Play Arcade · 1 = Open in-race menu tab (Param) · 2 = Language (Param)
+#   0 = Play Arcade · 1 = Open in-race menu tab (Param)
 #   3 = Switch view (Param: 0=Title, 1=Help, 2=Modes, 3=Cups, 4=Music, 5=Credits) · 4 = Exit
 #   5 = Mode gallery step (Param -1 / +1) · 6 = Play selected mode card
 #   7 = Cups gallery step (Param -1 / +1) · 8 = Select/Unlock Cup (Param: 0=stay, 1=play)
 #   9 = Freestyle Shuffle & Play · 10 = Next music volume · 11 = Next SFX volume
 #   12 = Music gallery step (Param -1 / +1) · 13 = Select / Unlock & Play music track
+#   14 = Welcome screen: choose bike (Param: 0=Dirt, 1=Sport) · 15 = Welcome screen: play
 title_button_binder := class:
     Screen:player_title_screen
     ActionKind:int
@@ -194,6 +207,7 @@ player_title_screen<public> := class:
     var IsOpen<public>:logic = false
     var CurrentView<public>:int = 0
     var ActiveCanvas<private>:?canvas = false
+    var IsWelcomeCanvas<private>:logic = false
     var ActiveMainWidget<private>:?widget = false
     var ActiveSideWidget<private>:?widget = false
     var ActiveHintWidget<private>:?widget = false
@@ -209,11 +223,12 @@ player_title_screen<public> := class:
     var CachedIsSolo<private>:logic = true
     var CachedActivePackIdx<private>:int = 0
     var CachedIsShuffle<private>:logic = false
-    var CachedActivePackLabel<private>:string = "COPA CLÁSICA"
+    var CachedActivePackLabel<private>:message = T_CupClassic
     var CachedMusicPref<private>:alpine_music_pref = alpine_music_pref{}
     var GalleryIdx<public>:int = 0
     var CupsIdx<public>:int = 0
     var MusicIdx<public>:int = 0
+    var WelcomeBikeIdx<public>:int = 0
     var MusicOn<public>:logic = true
     var SfxOn<public>:logic = true
     var MusicLevel<public>:int = 2
@@ -226,7 +241,7 @@ player_title_screen<public> := class:
         ViewIdx:int,
         ActivePackIdx:int,
         IsShuffleMode:logic,
-        ActivePackLabel:string,
+        ActivePackLabel:message,
         MusicPref:alpine_music_pref
     ):void =
         set CachedProfile = Profile
@@ -236,7 +251,12 @@ player_title_screen<public> := class:
         set CachedIsShuffle = IsShuffleMode
         set CachedActivePackLabel = ActivePackLabel
         set CachedMusicPref = MusicPref
-        set CurrentView = if (ViewIdx = 1) { 1 } else if (ViewIdx = 2) { 2 } else if (ViewIdx = 3) { 3 } else if (ViewIdx = 4) { 4 } else if (ViewIdx = 5) { 5 } else { 0 }
+        set CurrentView = if (ViewIdx = 1) { 1 } else if (ViewIdx = 2) { 2 } else if (ViewIdx = 3) { 3 } else if (ViewIdx = 4) { 4 } else if (ViewIdx = 5) { 5 } else if (ViewIdx = WelcomeViewIdx) { WelcomeViewIdx } else { 0 }
+        IsWelcome := if (CurrentView = WelcomeViewIdx) { true } else { false }
+        # The welcome screen has another background: a canvas made for the other kind of view cannot be reused.
+        if (IsOpen?, IsWelcome <> IsWelcomeCanvas):
+            Close()
+        set IsWelcomeCanvas = IsWelcome
         if (PlayerUI := GetPlayerUI[OwnerPlayer]):
             set PendingFocusWidget = false
             set RestoredFocusWidget = false
@@ -250,9 +270,11 @@ player_title_screen<public> := class:
                 BuildMusicGalleryPanel()
             else if (CurrentView = 5):
                 BuildCreditsPanel()
+            else if (IsWelcome?):
+                BuildWelcomePanel()
             else:
                 BuildHeroPanel()
-            NewSide := BuildSideMenu()
+            NewSide:widget = if (IsWelcome?) { stack_box{Orientation := orientation.Vertical, Slots := array{}} } else { BuildSideMenu() }
             NewHint := MakeText(
                 Tr(CachedLang, "En carrera pulsa [B] (PC) o [↓] (Mando) para modos, copas, garaje y reinicio", "During a race press [B] (PC) or [↓] (Gamepad) for modes, cups, garage and restart"),
                 13.0,
@@ -265,8 +287,10 @@ player_title_screen<public> := class:
                 ZOrder := 3,
                 Widget := NewMain
             }
+            # Welcome screen: the languages go to the top corner, away from the bike.
+            SideY := if (IsWelcome?) { 0.08 } else { 0.48 }
             SideSlot := canvas_slot{
-                Anchors := anchors{Minimum := vector2{X := 0.94, Y := 0.48}, Maximum := vector2{X := 0.94, Y := 0.48}},
+                Anchors := anchors{Minimum := vector2{X := 0.94, Y := SideY}, Maximum := vector2{X := 0.94, Y := SideY}},
                 Alignment := vector2{X := 1.0, Y := 0.5},
                 SizeToContent := true,
                 ZOrder := 3,
@@ -299,14 +323,7 @@ player_title_screen<public> := class:
                 Veil := color_block{DefaultColor := MakeColorFromSRGB(0.0, 0.0, 0.0), DefaultOpacity := 1.0}
                 set FadeVeil = option{Veil}
                 NewCanvas := canvas{
-                    Slots := array{
-                        # Dark scrim: the alpine scenery is still faintly visible behind the menu.
-                        canvas_slot{
-                            Anchors := anchors{Minimum := vector2{X := 0.0, Y := 0.0}, Maximum := vector2{X := 1.0, Y := 1.0}},
-                            Offsets := margin{Left := 0.0, Top := 0.0, Right := 0.0, Bottom := 0.0},
-                            ZOrder := 1,
-                            Widget := color_block{DefaultColor := MakeColorFromSRGB(0.01, 0.03, 0.08), DefaultOpacity := 0.80}
-                        },
+                    Slots := MakeScrimSlots(IsWelcome) + array{
                         # Left accent stripe.
                         canvas_slot{
                             Anchors := anchors{Minimum := vector2{X := 0.0, Y := 0.0}, Maximum := vector2{X := 0.0, Y := 1.0}},
@@ -323,7 +340,7 @@ player_title_screen<public> := class:
                             Alignment := vector2{X := 0.0, Y := 1.0},
                             SizeToContent := true,
                             ZOrder := 3,
-                            Widget := MakeLeftText("v{GameVersion}", 12.0, MakeColorFromSRGB(0.58, 0.74, 0.88))
+                            Widget := MakeLeftText(Raw("v{GameVersion}"), 12.0, MakeColorFromSRGB(0.58, 0.74, 0.88))
                         },
                         canvas_slot{
                             Anchors := anchors{Minimum := vector2{X := 0.0, Y := 0.0}, Maximum := vector2{X := 1.0, Y := 1.0}},
@@ -369,7 +386,8 @@ player_title_screen<public> := class:
         if (ActionKind = 3):
             set FocusKind = if (Param = 0) { 3 } else { -1 }
             set FocusParam = CurrentView
-        else if (ActionKind = 0 or ActionKind = 4 or ActionKind = 6 or ActionKind = 9 or (ActionKind = 8 and Param = 1)):
+        # On the welcome screen, choosing a bike moves the focus to PLAY.
+        else if (ActionKind = 0 or ActionKind = 4 or ActionKind = 6 or ActionKind = 9 or ActionKind = 14 or ActionKind = 15 or (ActionKind = 8 and Param = 1)):
             set FocusKind = -1
         else:
             set FocusKind = ActionKind
@@ -381,8 +399,6 @@ player_title_screen<public> := class:
             Delegate.HandleTitlePlayArcade(OwnerPlayer)
         else if (ActionKind = 1):
             Delegate.HandleTitleOpenMenu(OwnerPlayer, Param)
-        else if (ActionKind = 2):
-            Delegate.HandleTitleSetLanguage(OwnerPlayer, Param)
         else if (ActionKind = 3):
             if (Param = 3 and CurrentView <> 3):
                 set CupsIdx = if (CachedIsShuffle?) { 4 } else { CachedActivePackIdx }
@@ -414,6 +430,13 @@ player_title_screen<public> := class:
             Open(CachedProfile, CachedLang, CachedIsSolo, 4, CachedActivePackIdx, CachedIsShuffle, CachedActivePackLabel, CachedMusicPref)
         else if (ActionKind = 13):
             Delegate.HandleTitleSelectMusic(OwnerPlayer, MusicIdx)
+        else if (ActionKind = 14):
+            # A late press after PLAY must not open the welcome screen again.
+            if (IsOpen?):
+                set WelcomeBikeIdx = Param
+                Open(CachedProfile, CachedLang, CachedIsSolo, WelcomeViewIdx, CachedActivePackIdx, CachedIsShuffle, CachedActivePackLabel, CachedMusicPref)
+        else if (ActionKind = 15):
+            Delegate.HandleWelcomePlay(OwnerPlayer, WelcomeBikeIdx)
         else:
             Delegate.HandleTitleExit(OwnerPlayer)
 
@@ -496,14 +519,14 @@ player_title_screen<public> := class:
 
     # --- UI PRIMITIVES ---
 
-    MakeButton<private>(Label:string, IsLoud:logic, ActionKind:int, Param:int):widget =
+    MakeButton<private>(Label:message,IsLoud:logic, ActionKind:int, Param:int):widget =
         Binder := title_button_binder{Screen := Self, ActionKind := ActionKind, Param := Param}
         NewBtn:widget = if (IsLoud?):
-            Btn := button_loud{DefaultText := FrontMsg(Label)}
+            Btn := button_loud{DefaultText := Label}
             Btn.OnClick().Subscribe(Binder.OnButtonClicked)
             Btn
         else:
-            Btn := button_quiet{DefaultText := FrontMsg(Label)}
+            Btn := button_quiet{DefaultText := Label}
             Btn.OnClick().Subscribe(Binder.OnButtonClicked)
             Btn
         if (FocusKind = ActionKind, FocusParam = Param):
@@ -514,12 +537,12 @@ player_title_screen<public> := class:
     # reaches every button and the arrows never move when the labels change.
     MakeStepSlots<private>(StepKind:int):[]stack_box_slot =
         array{
-            stack_box_slot{Widget := MakeButton("<", false, StepKind, -1), Padding := margin{Right := 8.0}},
-            stack_box_slot{Widget := MakeButton(">", false, StepKind, 1), Padding := margin{Right := 20.0}}
+            stack_box_slot{Widget := MakeButton(Raw("<"), false, StepKind, -1), Padding := margin{Right := 8.0}},
+            stack_box_slot{Widget := MakeButton(Raw(">"), false, StepKind, 1), Padding := margin{Right := 20.0}}
         }
 
     # Uniform quiet button + crisp 3 px gold active underline (zero vertical swelling or overlap!).
-    MakeNavButton<private>(Label:string, IsActive:logic, ActionKind:int, Param:int):widget =
+    MakeNavButton<private>(Label:message,IsActive:logic, ActionKind:int, Param:int):widget =
         Btn := MakeButton(Label, false, ActionKind, Param)
         BarOpacity := if (IsActive?) { 1.0 } else { 0.0 }
         stack_box{
@@ -541,9 +564,9 @@ player_title_screen<public> := class:
             }
         }
 
-    MakeText<private>(Label:string, Size:float, Col:color):widget =
+    MakeText<private>(Label:message,Size:float, Col:color):widget =
         text_block{
-            DefaultText := FrontMsg(Label),
+            DefaultText := Label,
             DefaultTextColor := Col,
             DefaultTextSize := Size,
             DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}},
@@ -551,9 +574,9 @@ player_title_screen<public> := class:
             DefaultShadowOpacity := 0.85
         }
 
-    MakeLeftText<private>(Label:string, Size:float, Col:color):widget =
+    MakeLeftText<private>(Label:message,Size:float, Col:color):widget =
         text_block{
-            DefaultText := FrontMsg(Label),
+            DefaultText := Label,
             DefaultTextColor := Col,
             DefaultTextSize := Size,
             DefaultJustification := text_justification.Left,
@@ -566,7 +589,7 @@ player_title_screen<public> := class:
         color_block{DefaultColor := Col, DefaultOpacity := 1.0, DefaultDesiredSize := vector2{X := W, Y := H}}
 
     # Compact status pill badge (e.g. "1 / 9", "● ACTIVA", "✓ DESBLOQUEADA").
-    MakeBadgePill<private>(Label:string, BorderCol:color, FillCol:color, TextCol:color):widget =
+    MakeBadgePill<private>(Label:message,BorderCol:color, FillCol:color, TextCol:color):widget =
         overlay{
             Slots := array{
                 overlay_slot{
@@ -613,48 +636,18 @@ player_title_screen<public> := class:
             }
         }
 
-    # Spain: red / yellow / red horizontal bands.
-    MakeFlagEs<private>():widget =
-        stack_box{
-            Orientation := orientation.Vertical,
-            Slots := array{
-                stack_box_slot{Widget := MakeBlock(MakeColorFromSRGB(0.78, 0.06, 0.10), 38.0, 6.0)},
-                stack_box_slot{Widget := MakeBlock(MakeColorFromSRGB(1.0, 0.77, 0.0), 38.0, 12.0)},
-                stack_box_slot{Widget := MakeBlock(MakeColorFromSRGB(0.78, 0.06, 0.10), 38.0, 6.0)}
-            }
-        }
-
-    # English: Union flag (1:2). It is a texture because color blocks cannot draw its diagonals.
-    MakeFlagEn<private>():widget =
-        texture_block{DefaultImage := Textures.T_Flag_UK, DefaultDesiredSize := vector2{X := 48.0, Y := 24.0}}
-
-    # Uniform ES / EN selector: both buttons are button_quiet (identical size) with a crisp gold active underline.
-    BuildLanguageRow<private>():widget =
-        L := CachedLang
-        EsBtn := MakeNavButton("ES", if (L = 0) { true } else { false }, 2, 0)
-        EnBtn := MakeNavButton("EN", if (L = 1) { true } else { false }, 2, 1)
-        stack_box{
-            Orientation := orientation.Horizontal,
-            Slots := array{
-                stack_box_slot{Widget := MakeFlagEs(), VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 6.0, Bottom := 5.0}},
-                stack_box_slot{Widget := EsBtn, VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 16.0}},
-                stack_box_slot{Widget := MakeFlagEn(), VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 6.0, Bottom := 5.0}},
-                stack_box_slot{Widget := EnBtn, VerticalAlignment := vertical_alignment.Center}
-            }
-        }
-
     BuildWalletCard<private>():widget =
         L := CachedLang
         ActiveTrackName := GetMusicTrackTitle(CachedMusicPref.SelectedTrackIdx)
-        TrackLine := if (MusicOn?) { "♪ {ActiveTrackName}" } else { Tr(L, "♪ MÚSICA EN PAUSA", "♪ MUSIC MUTED") }
+        TrackLine := if (MusicOn?) { Raw("♪ {ActiveTrackName}") } else { Tr(L, "♪ MÚSICA EN PAUSA", "♪ MUSIC MUTED") }
         Inner := stack_box{
             Orientation := orientation.Vertical,
             Slots := array{
                 stack_box_slot{Widget := MakeText(Tr(L, "TUS MONEDAS", "YOUR COINS"), 12.5, MakeColorFromSRGB(0.58, 0.92, 1.0)), HorizontalAlignment := horizontal_alignment.Center},
-                stack_box_slot{Widget := MakeText("{CachedProfile.Coins}", 34.0, MakeColorFromSRGB(1.0, 0.86, 0.28)), HorizontalAlignment := horizontal_alignment.Center},
+                stack_box_slot{Widget := MakeText(Raw("{CachedProfile.Coins}"), 34.0, MakeColorFromSRGB(1.0, 0.86, 0.28)), HorizontalAlignment := horizontal_alignment.Center},
                 stack_box_slot{
                     Widget := MakeText(
-                        Tr(L, "Etapas: {CachedProfile.TotalStagesCleared}  ·  {CachedActivePackLabel}", "Stages: {CachedProfile.TotalStagesCleared}  ·  {CachedActivePackLabel}"),
+                        F_StagesPack(CachedProfile.TotalStagesCleared, CachedActivePackLabel),
                         12.0,
                         MakeColorFromSRGB(0.84, 0.94, 1.0)
                     ),
@@ -676,8 +669,8 @@ player_title_screen<public> := class:
     BuildAudioRow<private>():widget =
         L := CachedLang
         MusicVol := GetVolumeName(MusicOn, MusicLevel)
-        MusicLbl := Tr(L, "♪ MÚSICA: {MusicVol}", "♪ MUSIC: {MusicVol}")
-        SfxLbl := "SFX: {GetVolumeName(SfxOn, SfxLevel)}"
+        MusicLbl := F_Music(MusicVol)
+        SfxLbl := Raw("SFX: {GetVolumeName(SfxOn, SfxLevel)}")
         stack_box{
             Orientation := orientation.Horizontal,
             Slots := array{
@@ -717,7 +710,6 @@ player_title_screen<public> := class:
                     HorizontalAlignment := horizontal_alignment.Fill,
                     Padding := margin{Bottom := 8.0}
                 },
-                stack_box_slot{Widget := BuildLanguageRow(), HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Bottom := 6.0}},
                 stack_box_slot{Widget := BuildAudioRow(), HorizontalAlignment := horizontal_alignment.Center}
             }
         }
@@ -732,8 +724,8 @@ player_title_screen<public> := class:
         PlayCardInner := stack_box{
             Orientation := orientation.Vertical,
             Slots := array{
-                stack_box_slot{Widget := MakeLeftText(Tr(L, "RECOMENDADO  ·  {CachedActivePackLabel}", "RECOMMENDED  ·  {CachedActivePackLabel}"), 13.0, MakeColorFromSRGB(0.58, 0.92, 1.0)), HorizontalAlignment := horizontal_alignment.Left},
-                stack_box_slot{Widget := MakeLeftText("ARCADE MIX", 34.0, MakeColorFromSRGB(1.0, 1.0, 1.0)), HorizontalAlignment := horizontal_alignment.Left, Padding := margin{Top := 2.0}},
+                stack_box_slot{Widget := MakeLeftText(F_Recommended(CachedActivePackLabel), 13.0, MakeColorFromSRGB(0.58, 0.92, 1.0)), HorizontalAlignment := horizontal_alignment.Left},
+                stack_box_slot{Widget := MakeLeftText(Raw("ARCADE MIX"), 34.0, MakeColorFromSRGB(1.0, 1.0, 1.0)), HorizontalAlignment := horizontal_alignment.Left, Padding := margin{Top := 2.0}},
                 stack_box_slot{
                     Widget := MakeLeftText(
                         Tr(L, "9 mundos alpinos encadenados · etapas de ~90 s", "9 alpine worlds back to back · ~90 s stages"),
@@ -778,7 +770,92 @@ player_title_screen<public> := class:
             }
         }
 
-    MakeHelpLine<private>(Head:string, Body:string):stack_box_slot =
+    # Rating of the welcome screen bike: label and five blocks, lit up to Level.
+    MakeWelcomeStatRow<private>(Label:message,Level:int):stack_box_slot =
+        Blocks := for (Step := 1..5):
+            BlockCol := if (Step <= Level) { MakeColorFromSRGB(1.0, 0.84, 0.18) } else { MakeColorFromSRGB(0.20, 0.28, 0.38) }
+            stack_box_slot{Widget := MakeBlock(BlockCol, 46.0, 9.0), VerticalAlignment := vertical_alignment.Center, Padding := margin{Right := 5.0}}
+        stack_box_slot{
+            Widget := stack_box{
+                Orientation := orientation.Vertical,
+                Slots := array{
+                    stack_box_slot{Widget := MakeLeftText(Label, 14.0, MakeColorFromSRGB(0.84, 0.94, 1.0)), HorizontalAlignment := horizontal_alignment.Left, Padding := margin{Bottom := 4.0}},
+                    stack_box_slot{Widget := stack_box{Orientation := orientation.Horizontal, Slots := Blocks}, HorizontalAlignment := horizontal_alignment.Left}
+                }
+            },
+            HorizontalAlignment := horizontal_alignment.Left,
+            Padding := margin{Bottom := 10.0}
+        }
+
+    # Left side of the welcome screen. The chosen bike turns on the right, seen by the showroom camera of the race manager.
+    BuildWelcomePanel<private>():widget =
+        L := CachedLang
+        IsSport := if (WelcomeBikeIdx = 1) { true } else { false }
+        Bar := MakeBlock(MakeColorFromSRGB(1.0, 0.84, 0.18), 40.0, 6.0)
+        set AccentBar = option{Bar}
+        PlayBtn := MakeButton(Tr(L, "▶  JUGAR", "▶  PLAY"), true, 15, 0)
+        set PendingFocusWidget = option{PlayBtn}
+        DirtBtn := MakeNavButton(Raw("DIRT BIKE"), if (IsSport?) { false } else { true }, 14, 0)
+        SportBtn := MakeNavButton(Raw("SPORT BIKE"), IsSport, 14, 1)
+        BikeName := Raw(if (IsSport?) { "SPORT BIKE" } else { "DIRT BIKE" })
+        Detail := if (IsSport?):
+            Tr(L, "Más rápida y con salto propio. Prestada para esta carrera.", "Faster, with its own jump. On loan for this race.")
+        else:
+            Tr(L, "Para tierra, nieve y saltos. La mejor para empezar.", "For dirt, snow and jumps. The best one to start.")
+        stack_box{
+            Orientation := orientation.Vertical,
+            Slots := array{
+                stack_box_slot{
+                    Widget := texture_block{
+                        DefaultImage := Textures.T_AlpineRidgeLogo,
+                        DefaultDesiredSize := vector2{X := 500.0, Y := 211.0}
+                    },
+                    HorizontalAlignment := horizontal_alignment.Left
+                },
+                stack_box_slot{Widget := Bar, HorizontalAlignment := horizontal_alignment.Left, Padding := margin{Top := 4.0, Bottom := 22.0}},
+                stack_box_slot{Widget := MakeLeftText(Tr(L, "ELIGE TU MOTO", "CHOOSE YOUR BIKE"), 18.0, MakeColorFromSRGB(0.38, 0.94, 1.0)), HorizontalAlignment := horizontal_alignment.Left, Padding := margin{Bottom := 8.0}},
+                stack_box_slot{
+                    Widget := stack_box{
+                        Orientation := orientation.Horizontal,
+                        Slots := array{
+                            stack_box_slot{Widget := DirtBtn, Padding := margin{Right := 12.0}},
+                            stack_box_slot{Widget := SportBtn}
+                        }
+                    },
+                    HorizontalAlignment := horizontal_alignment.Left,
+                    Padding := margin{Bottom := 18.0}
+                },
+                stack_box_slot{Widget := MakeLeftText(BikeName, 60.0, MakeColorFromSRGB(1.0, 1.0, 1.0)), HorizontalAlignment := horizontal_alignment.Left},
+                stack_box_slot{Widget := MakeLeftText(Detail, 17.0, MakeColorFromSRGB(0.90, 0.96, 1.0)), HorizontalAlignment := horizontal_alignment.Left, Padding := margin{Bottom := 16.0}},
+                MakeWelcomeStatRow(Tr(L, "VELOCIDAD", "SPEED"), if (IsSport?) { 5 } else { 3 }),
+                MakeWelcomeStatRow(Tr(L, "TIERRA Y NIEVE", "DIRT & SNOW"), if (IsSport?) { 3 } else { 5 }),
+                MakeWelcomeStatRow(Tr(L, "FÁCIL DE LLEVAR", "EASY TO RIDE"), if (IsSport?) { 3 } else { 5 }),
+                stack_box_slot{Widget := PlayBtn, HorizontalAlignment := horizontal_alignment.Left, Padding := margin{Top := 14.0}}
+            }
+        }
+
+    # One vertical band of the background, from X0 to X1 (0..1 of the screen width).
+    MakeScrimBand<private>(X0:float, X1:float, Opacity:float):canvas_slot =
+        BandOpacity := if (Safe := scrim_opacity[Opacity]) { Safe } else { 0.0 }
+        canvas_slot{
+            Anchors := anchors{Minimum := vector2{X := X0, Y := 0.0}, Maximum := vector2{X := X1, Y := 1.0}},
+            Offsets := margin{Left := 0.0, Top := 0.0, Right := 0.0, Bottom := 0.0},
+            ZOrder := 1,
+            Widget := color_block{DefaultColor := MakeColorFromSRGB(0.01, 0.03, 0.08), DefaultOpacity := BandOpacity}
+        }
+
+    # Menus: the whole screen is dark and the scenery is faintly visible. Welcome screen: only the side of the texts,
+    # fading out in bands towards the bike.
+    MakeScrimSlots<private>(IsWelcome:logic):[]canvas_slot =
+        if (IsWelcome?):
+            # 48 thin bands, each 1.5 % lighter than the one before: the steps cannot be told apart.
+            Fade := for (Step := 0..47):
+                MakeScrimBand(0.26 + Step * 0.006, 0.266 + Step * 0.006, 0.72 - Step * 0.015)
+            array{MakeScrimBand(0.0, 0.26, 0.735)} + Fade
+        else:
+            array{MakeScrimBand(0.0, 1.0, 0.80)}
+
+    MakeHelpLine<private>(Head:message, Body:message):stack_box_slot =
         stack_box_slot{
             Widget := stack_box{
                 Orientation := orientation.Vertical,
@@ -875,7 +952,7 @@ player_title_screen<public> := class:
         }
 
         CounterBadge := MakeBadgePill(
-            "{Idx + 1} / {GalleryCardCount}",
+            Raw("{Idx + 1} / {GalleryCardCount}"),
             CardCol,
             MakeColorFromSRGB(0.04, 0.08, 0.16),
             MakeColorFromSRGB(0.96, 0.99, 1.0)
@@ -937,7 +1014,7 @@ player_title_screen<public> := class:
                     Distribution := option{1.0}
                 },
                 stack_box_slot{
-                    Widget := MakeText(Tr(L, "COPA ACTIVA: {CachedActivePackLabel}", "ACTIVE CUP: {CachedActivePackLabel}"), 13.0, MakeColorFromSRGB(1.0, 0.86, 0.28)),
+                    Widget := MakeText(F_ActiveCup(CachedActivePackLabel), 13.0, MakeColorFromSRGB(1.0, 0.86, 0.28)),
                     HorizontalAlignment := horizontal_alignment.Right,
                     VerticalAlignment := vertical_alignment.Center
                 }
@@ -987,24 +1064,24 @@ player_title_screen<public> := class:
         CupName := if (IsFreestyle?):
             Tr(L, "CIRCUITO LIBRE (ALEATORIO)", "FREESTYLE SHUFFLE")
         else:
-            GetTrackPackName(L, Idx)
+            GetTrackPackName(Idx)
 
         CupDesc := if (IsFreestyle?):
             Tr(L,
                 "Genera un trazado completamente nuevo cada vez que juegas.\nNuevas curvas, rampas y retos en los 9 modos de juego, siempre gratis.",
                 "Generates a brand-new layout every time you play.\nFresh turns, ramps and obstacles across all 9 modes, always free.")
         else:
-            GetTrackPackDesc(L, Idx)
+            GetTrackPackDesc(Idx)
 
         CupSubTag := if (IsFreestyle?):
             Tr(L, "TRAZADOS INFINITOS  ·  GRATIS  ·  TODOS LOS MODOS", "ENDLESS LAYOUTS  ·  FREE  ·  ALL 9 MODES")
         else if (IsUnlocked?):
             Tr(L, "TRANSFORMA LOS CIRCUITOS DE LOS 9 MODOS DE JUEGO", "TRANSFORMS TRACK LAYOUTS ACROSS ALL 9 GAME MODES")
         else:
-            GetTrackPackUnlockHint(L, Idx, CachedProfile.TotalStagesCleared)
+            GetTrackPackUnlockHint(Idx,CachedProfile.TotalStagesCleared)
 
         CounterBadge := MakeBadgePill(
-            "{Idx + 1} / {CupsCardCount}",
+            Raw("{Idx + 1} / {CupsCardCount}"),
             CardCol,
             MakeColorFromSRGB(0.04, 0.08, 0.16),
             MakeColorFromSRGB(0.96, 0.99, 1.0)
@@ -1089,7 +1166,7 @@ player_title_screen<public> := class:
                     },
                     stack_box_slot{
                         Widget := MakeText(
-                            Tr(L, "Supera {ReqStages} etapas (llevas {CachedProfile.TotalStagesCleared})  ·  o cómprala por {Cost} MON", "Clear {ReqStages} stages ({CachedProfile.TotalStagesCleared} done)  ·  or unlock for {Cost} COINS"),
+                            F_UnlockPath(ReqStages, CachedProfile.TotalStagesCleared, Cost),
                             13.0,
                             MakeColorFromSRGB(0.92, 0.96, 1.0)
                         ),
@@ -1176,9 +1253,9 @@ player_title_screen<public> := class:
             Missing := PackCost - CachedProfile.Coins
             CanAfford := if (CachedProfile.Coins >= PackCost) { true } else { false }
             UnlockLabel := if (CanAfford?):
-                Tr(L, "DESBLOQUEAR YA  ·  {PackCost} MON", "UNLOCK NOW  ·  {PackCost} COINS")
+                F_UnlockNow(PackCost)
             else:
-                Tr(L, "FALTAN {Missing} MONEDAS", "NEED {Missing} MORE COINS")
+                F_NeedCoins(Missing)
             UnlockBtn := MakeButton(UnlockLabel, CanAfford, 8, 0)
             set PendingFocusWidget = option{UnlockBtn}
             set ActionSlots = array{
@@ -1211,7 +1288,7 @@ player_title_screen<public> := class:
                     Distribution := option{1.0}
                 },
                 stack_box_slot{
-                    Widget := MakeText(Tr(L, "ACTIVA: {CachedActivePackLabel}", "ACTIVE: {CachedActivePackLabel}"), 13.0, MakeColorFromSRGB(1.0, 0.86, 0.28)),
+                    Widget := MakeText(F_Active(CachedActivePackLabel), 13.0, MakeColorFromSRGB(1.0, 0.86, 0.28)),
                     HorizontalAlignment := horizontal_alignment.Right,
                     VerticalAlignment := vertical_alignment.Center
                 }
@@ -1250,14 +1327,14 @@ player_title_screen<public> := class:
         UnlockedTotal := CountUnlockedMusicTracks(CachedMusicPref)
 
         TrackTitle := GetMusicTrackTitle(Idx)
-        TrackTag := GetMusicTrackTag(L, Idx)
-        TrackDesc := GetMusicTrackDesc(L, Idx)
+        TrackTag := GetMusicTrackTag(Idx)
+        TrackDesc := GetMusicTrackDesc(Idx)
         TrackCost := GetMusicTrackCost(Idx)
 
         CoverSize := vector2{X := 320.0, Y := 320.0}
 
         CounterBadge := MakeBadgePill(
-            "{Idx + 1} / {MusicTrackCount}",
+            Raw("{Idx + 1} / {MusicTrackCount}"),
             CardCol,
             MakeColorFromSRGB(0.04, 0.08, 0.16),
             MakeColorFromSRGB(0.96, 0.99, 1.0)
@@ -1286,7 +1363,7 @@ player_title_screen<public> := class:
             )
         else:
             MakeBadgePill(
-                Tr(L, "{TrackCost} MON", "{TrackCost} COINS"),
+                F_Coins(TrackCost),
                 MakeColorFromSRGB(0.96, 0.44, 0.24),
                 MakeColorFromSRGB(0.22, 0.06, 0.05),
                 MakeColorFromSRGB(1.0, 0.78, 0.66)
@@ -1310,7 +1387,7 @@ player_title_screen<public> := class:
                     },
                     stack_box_slot{
                         Widget := MakeText(
-                            Tr(L, "{TrackCost} MONEDAS", "{TrackCost} COINS"),
+                            F_Coins(TrackCost),
                             14.0,
                             MakeColorFromSRGB(0.94, 0.98, 1.0)
                         ),
@@ -1371,14 +1448,14 @@ player_title_screen<public> := class:
             Slots := array{
                 stack_box_slot{
                     Widget := MakeLeftText(
-                        Tr(L, "PISTA {Idx + 1} DE {MusicTrackCount}", "TRACK {Idx + 1} OF {MusicTrackCount}"),
+                        F_SongOf(Idx + 1, MusicTrackCount),
                         12.5,
                         MakeColorFromSRGB(0.58, 0.92, 1.0)
                     ),
                     HorizontalAlignment := horizontal_alignment.Left
                 },
                 stack_box_slot{
-                    Widget := MakeLeftText(TrackTitle, 26.0, if (IsUnlocked?) { MakeColorFromSRGB(1.0, 1.0, 1.0) } else { MakeColorFromSRGB(0.76, 0.84, 0.92) }),
+                    Widget := MakeLeftText(Raw(TrackTitle), 26.0, if (IsUnlocked?) { MakeColorFromSRGB(1.0, 1.0, 1.0) } else { MakeColorFromSRGB(0.76, 0.84, 0.92) }),
                     HorizontalAlignment := horizontal_alignment.Left,
                     Padding := margin{Top := 4.0}
                 },
@@ -1435,9 +1512,9 @@ player_title_screen<public> := class:
             Missing := TrackCost - CachedProfile.Coins
             CanAfford := if (CachedProfile.Coins >= TrackCost) { true } else { false }
             BuyLabel := if (CanAfford?):
-                Tr(L, "DESBLOQUEAR Y ESCUCHAR  ·  {TrackCost} MON", "UNLOCK & PLAY  ·  {TrackCost} COINS")
+                F_UnlockPlay(TrackCost)
             else:
-                Tr(L, "FALTAN {Missing} MONEDAS", "NEED {Missing} MORE COINS")
+                F_NeedCoins(Missing)
             BuyBtn := MakeButton(BuyLabel, CanAfford, 13, 0)
             set PendingFocusWidget = option{BuyBtn}
             set ActionSlots = array{
@@ -1464,13 +1541,13 @@ player_title_screen<public> := class:
             Orientation := orientation.Horizontal,
             Slots := array{
                 stack_box_slot{
-                    Widget := MakeLeftText(Tr(L, "♪  BANDA SONORA  ({UnlockedTotal}/{MusicTrackCount})", "♪  SOUNDTRACK  ({UnlockedTotal}/{MusicTrackCount})"), 16.0, MakeColorFromSRGB(0.38, 0.94, 1.0)),
+                    Widget := MakeLeftText(F_SoundtrackCount(UnlockedTotal, MusicTrackCount), 16.0, MakeColorFromSRGB(0.38, 0.94, 1.0)),
                     HorizontalAlignment := horizontal_alignment.Left,
                     VerticalAlignment := vertical_alignment.Center,
                     Distribution := option{1.0}
                 },
                 stack_box_slot{
-                    Widget := MakeText(Tr(L, "ACTIVA: {ActiveTrackName}", "ACTIVE: {ActiveTrackName}"), 13.0, MakeColorFromSRGB(1.0, 0.86, 0.28)),
+                    Widget := MakeText(F_Active(Raw(ActiveTrackName)), 13.0, MakeColorFromSRGB(1.0, 0.86, 0.28)),
                     HorizontalAlignment := horizontal_alignment.Right,
                     VerticalAlignment := vertical_alignment.Center
                 }
@@ -1508,13 +1585,13 @@ player_title_screen<public> := class:
                     Padding := margin{Bottom := 4.0}
                 },
                 stack_box_slot{
-                    Widget := MakeLeftText("DBV ALPINE RIDGE MX  ·  v{GameVersion}", 14.0, MakeColorFromSRGB(0.38, 0.94, 1.0)),
+                    Widget := MakeLeftText(Raw("DBV ALPINE RIDGE MX  ·  v{GameVersion}"), 14.0, MakeColorFromSRGB(0.38, 0.94, 1.0)),
                     HorizontalAlignment := horizontal_alignment.Left,
                     Padding := margin{Bottom := 16.0}
                 },
                 MakeHelpLine(
                     Tr(L, "AUTORES", "AUTHORS"),
-                    "David Bueno Vallejo & David Bueno Carmona"
+                    Raw("David Bueno Vallejo & David Bueno Carmona")
                 ),
                 MakeHelpLine(
                     Tr(L, "HERRAMIENTA DE CREACIÓN", "CREATED WITH"),
@@ -1525,8 +1602,8 @@ player_title_screen<public> := class:
                     Tr(L, "Álbum original de 8 pistas generado con Gemini.\nPista clásica ambiental «Elec Altitude» incluida de Fortnite Creative.", "Original 8-track album generated with Gemini.\nClassic ambient track «Elec Altitude» included from Fortnite Creative.")
                 ),
                 MakeHelpLine(
-                    "BETA TESTERS",
-                    "Eduardo López Pérez  ·  Iván Ayala Giráldez\nDavid Bueno Carmona  ·  Pablo Bueno Carmona"
+                    Raw("BETA TESTERS"),
+                    Raw("Eduardo López Pérez  ·  Iván Ayala Giráldez\nDavid Bueno Carmona  ·  Pablo Bueno Carmona")
                 ),
                 MakeHelpLine(
                     Tr(L, "AGRADECIMIENTOS", "SPECIAL THANKS"),
