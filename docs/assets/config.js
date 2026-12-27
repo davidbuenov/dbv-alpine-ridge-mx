@@ -10,5 +10,4 @@
 window.ALPINE_CONFIG = {
   islandUrl: "https://www.fortnite.com/@davidbuenov/2324-6614-2329",   // p. ej. "https://www.fortnite.com/@davidbuenov/1234-5678-9012"
   islandCode: "2324-6614-2329",  // p. ej. "1234-5678-9012"
-  youtubeId: "3qiOUTIEWHk",
 };

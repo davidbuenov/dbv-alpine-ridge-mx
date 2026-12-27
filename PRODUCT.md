@@ -41,7 +41,7 @@ Ninguna pista está dibujada a mano: el juego la construye con código Verse a p
 ## Evidence on Hand
 
 - Capturas e ilustraciones en `docs/images/`, ocho temas en `docs/music/`, cuatro manuales en `docs/manual/`.
-- Vídeo de juego en YouTube y código de isla `2324-6614-2329`.
+- Tres vídeos en YouTube (entrega del bootcamp, copa completa a dos jugadores y tráiler) y código de isla `2324-6614-2329`.
 - No hay testimonios, cifras de jugadores, valoraciones ni prensa; no se deben inventar.
 
 ## Product Principles

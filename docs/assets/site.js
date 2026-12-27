@@ -20,15 +20,15 @@
   }
 
   /* --- Vídeo: YouTube solo se carga al pulsar --- */
-  $(".video button").addEventListener("click", (e) => {
+  $$(".video button").forEach((b) => b.addEventListener("click", () => {
     const f = document.createElement("iframe");
-    f.src = `https://www.youtube-nocookie.com/embed/${cfg.youtubeId}?autoplay=1&rel=0`;
-    f.title = "DBV Alpine Ridge MX";
+    f.src = `https://www.youtube-nocookie.com/embed/${b.dataset.video}?autoplay=1&rel=0`;
+    f.title = b.dataset.title;
     f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     f.allowFullscreen = true;
-    e.currentTarget.replaceWith(f);
+    b.replaceWith(f);
     f.focus();
-  });
+  }));
 
   /* --- Modos de juego (pestañas) --- */
   const tabs = $$(".mode-list button");

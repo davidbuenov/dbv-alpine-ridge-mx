@@ -86,7 +86,13 @@ section { padding-block: clamp(72px, 10vw, 128px); }
 
 /* Vídeo */
 #video { padding-block: clamp(40px, 6vw, 72px) 0; }
-.video { position: relative; margin-top: 36px; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: var(--navy-900); box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .7); }
+.videos { display: grid; grid-template-columns: 1fr 1fr; gap: 44px 28px; margin-top: 36px; }
+.video-main { grid-column: 1 / -1; }
+.videos h3, .videos .note { position: relative; }
+.videos h3 { margin-top: 18px; }
+.video-main h3 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
+.videos .note { margin-top: 6px; max-width: 62ch; }
+.video { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: var(--navy-900); box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .7); }
 .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .video button { position: absolute; inset: 0; width: 100%; border: 0; background: none; display: grid; place-items: center; }
 .video button img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
@@ -94,6 +100,7 @@ section { padding-block: clamp(72px, 10vw, 128px); }
 .video button:focus-visible { outline-offset: -6px; }
 .play { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 30px 16px 24px; border-radius: 12px; background: var(--amber); color: var(--ink); font: 700 1.2rem Kanit, sans-serif; box-shadow: 0 14px 34px rgba(7, 13, 34, .5); }
 .play svg { width: 26px; height: 26px; }
+article:not(.video-main) .play { padding: 12px 20px 12px 16px; font-size: 1.05rem; }
 .note { margin-top: 14px; color: var(--ice-dim); }
 
 /* Novedades: el campeonato manda, con su tabla de puntos */
@@ -241,9 +248,11 @@ footer small { display: block; margin-top: 36px; font-size: .95rem; max-width: 9
   .ridge { display: none; }
   .hero-logo { width: 270px; margin-bottom: 18px; }
   .actions .btn { width: 100%; }
+  .videos { grid-template-columns: minmax(0, 1fr); }
   .cup, .cup:nth-child(-n+2) { grid-column: 1 / -1; }
   .shots button:nth-child(n):nth-child(n):nth-child(n) { grid-column: 1 / -1; grid-row: auto; aspect-ratio: 16 / 9; }
   .play { padding: 12px 20px; font-size: 1.05rem; }
+  .video-main .play { margin-top: 16px; padding: 7px 18px 7px 14px; }
   .mode-text { padding: 20px; }
   footer ul { columns: 1; }
 }

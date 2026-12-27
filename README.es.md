@@ -6,7 +6,7 @@
 
 Motocross alpino para Fortnite, de uno a cuatro jugadores, hecho con **UEFN y Verse**. Todas las pistas se generan por código: la misma semilla da siempre la misma etapa.
 
-**[Página del juego, con un generador de pistas interactivo](https://davidbuenov.github.io/dbv-alpine-ridge-mx/)** · [Vídeo](https://youtu.be/3qiOUTIEWHk) · [Manual para jugadores (PDF)](docs/manual/Alpine-Ridge-MX-Guide-ES-Player.pdf) · [Manual para desarrolladores (PDF)](docs/manual/Alpine-Ridge-MX-Guide-ES-Dev.pdf)
+**[Página del juego, con un generador de pistas interactivo](https://davidbuenov.github.io/dbv-alpine-ridge-mx/)** · [Vídeo del juego](https://youtu.be/qfwjL0gmIA8) · [Copa completa a dos jugadores](https://youtu.be/CndPeWqPeRA) · [Manual para jugadores (PDF)](docs/manual/Alpine-Ridge-MX-Guide-ES-Player.pdf) · [Manual para desarrolladores (PDF)](docs/manual/Alpine-Ridge-MX-Guide-ES-Dev.pdf)
 
 > **[Jugar en Fortnite](https://www.fortnite.com/@davidbuenov/2324-6614-2329)** · Código de la isla: `2324-6614-2329` <!-- ISLAND-CODE -->
 
